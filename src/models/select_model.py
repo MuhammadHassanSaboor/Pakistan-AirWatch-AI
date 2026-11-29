@@ -22,8 +22,11 @@ So the candidates are grouped into cohorts first, and a winner is named
 only when there is exactly one cohort. The cohort key is
 ``dataset_version`` (the DVC md5) when a run recorded it, otherwise
 ``baseline_mae`` -- the error of a persistence forecast on the run's own
-test split, which depends only on the data, so two runs that saw the
-same split agree on it to the full float.
+test split, which depends on the data rather than the model. Baselines
+are clustered within a 1% tolerance, because model families that impute
+missing values evaluate marginally different rows and so land a
+fraction of a percent apart on the same data, while a genuinely
+different dataset is tens of percent away.
 
     python -m src.models.select_model
 """
@@ -60,13 +63,31 @@ def load_candidates(reports_dir: Path = REPORTS) -> list[dict[str, Any]]:
     return out
 
 
+# How far two persistence baselines may differ and still count as the
+# same dataset, as a fraction.
+#
+# Not arbitrary. Measured on this project's own runs, all carrying the
+# identical DVC hash b3dce04a:
+#
+#   xgboost        baseline_mae = 14.040491...
+#   decision_tree  baseline_mae = 14.026868...   (0.097% away)
+#   ridge          baseline_mae = 14.026868...
+#
+# They differ because ridge and the tree run inside a Pipeline that
+# imputes missing values, so marginally different rows survive into the
+# evaluation. Meanwhile a genuinely different dataset is nowhere near:
+# the 36-city subset scores 10.775, which is 23% away. 1% separates the
+# two situations with three orders of magnitude to spare.
+BASELINE_TOLERANCE = 0.01
+
+
 def cohort_key(candidate: dict[str, Any]) -> str:
     """Identify the dataset a candidate was scored on.
 
-    Prefers the DVC hash; falls back to the persistence baseline, which
-    is a property of the data and not of the model. Returns "unknown"
-    when neither is recorded, so such a run can be excluded rather than
-    silently assumed comparable.
+    Prefers the DVC hash, which is exact. Falls back to the persistence
+    baseline, which is a property of the data rather than of the model.
+    Returns "unknown" when neither is recorded, so such a run is never
+    silently assumed comparable with anything.
     """
     version = candidate.get("dataset_version")
     if version and version != "untracked":
@@ -78,9 +99,33 @@ def cohort_key(candidate: dict[str, Any]) -> str:
 
 
 def group_by_cohort(candidates: list[dict[str, Any]]) -> dict[str, list[dict]]:
+    """Group candidates by the dataset they were scored on.
+
+    Exact keys (a DVC hash, or "unknown") group exactly. Baseline-only
+    keys are clustered within ``BASELINE_TOLERANCE`` so that two model
+    families on the *same* data are not split apart by a rounding-level
+    difference in how many rows survived imputation.
+    """
     groups: dict[str, list[dict]] = {}
+    baseline_only: list[tuple[float, dict]] = []
+
     for c in candidates:
-        groups.setdefault(cohort_key(c), []).append(c)
+        key = cohort_key(c)
+        if key.startswith("baseline_mae:"):
+            baseline_only.append((float(c["baseline_mae"]), c))
+        else:
+            groups.setdefault(key, []).append(c)
+
+    # Single pass over sorted values: start a new cluster whenever the
+    # gap from the cluster's anchor exceeds the tolerance.
+    anchor: float | None = None
+    label = ""
+    for value, candidate in sorted(baseline_only, key=lambda p: p[0]):
+        if anchor is None or abs(value - anchor) > BASELINE_TOLERANCE * abs(anchor):
+            anchor = value
+            label = f"baseline_mae~{value:.4f}"
+        groups.setdefault(label, []).append(candidate)
+
     return groups
 
 

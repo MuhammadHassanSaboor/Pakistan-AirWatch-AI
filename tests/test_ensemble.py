@@ -379,4 +379,56 @@ def test_untracked_dataset_version_falls_back_to_the_baseline(tmp_path):
         )
     result = select(load_candidates(tmp_path))
     assert result["comparable"] is True
-    assert next(iter(result["cohorts"])).startswith("baseline_mae:")
+    assert next(iter(result["cohorts"])).startswith("baseline_mae~")
+
+
+def test_same_dataset_survives_a_tiny_baseline_difference(tmp_path):
+    """Real numbers from this project, all on DVC hash b3dce04a.
+
+    ridge and the decision tree run inside a Pipeline that imputes
+    missing values, so marginally different rows reach the evaluation
+    and their persistence baseline lands 0.097% away from XGBoost's.
+    Treating that as "different data" would refuse a comparison that is
+    perfectly valid.
+    """
+    for name, run, mae, baseline in [
+        ("train_metrics.json", "hassan-xgb", 8.2473, 14.040491370530798),
+        ("train_metrics_tree.json", "ifraz-tree", 9.6082, 14.026867763909848),
+        ("train_metrics_ridge.json", "ifraz-ridge", 11.6827, 14.026867763909848),
+    ]:
+        _write(
+            tmp_path,
+            name,
+            run_name=run,
+            test_mae=mae,
+            mae_h24=mae + 2,
+            baseline_mae=baseline,
+            quality_gate_passed=True,
+        )
+    result = select(load_candidates(tmp_path))
+    assert result["n_cohorts"] == 1, result["cohorts"]
+    assert result["comparable"] is True
+    assert result["selected_run"] == "hassan-xgb"
+
+
+def test_a_genuinely_different_dataset_is_still_separated(tmp_path):
+    """23% apart (84-city vs 36-city) must remain two cohorts."""
+    _write(
+        tmp_path,
+        "train_metrics.json",
+        run_name="on-84",
+        test_mae=8.2473,
+        baseline_mae=14.040491370530798,
+        quality_gate_passed=True,
+    )
+    _write(
+        tmp_path,
+        "train_metrics_small.json",
+        run_name="on-36",
+        test_mae=6.7967,
+        baseline_mae=10.775194832819201,
+        quality_gate_passed=True,
+    )
+    result = select(load_candidates(tmp_path))
+    assert result["n_cohorts"] == 2
+    assert result["selected_run"] is None
