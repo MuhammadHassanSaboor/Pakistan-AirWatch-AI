@@ -414,25 +414,26 @@ Stated plainly, because they affect how the numbers should be read.
 
 Open problems, named rather than left to be discovered.
 
-1. **The drift detector's retrain flag is wired to the wrong number.**
-   `run_drift_check` sets `retrain_recommended` from `drift_share`,
-   which is Evidently's count of statistically significant columns.
-   At our sample sizes (tens of thousands of rows per window) a
-   Kolmogorov–Smirnov test rejects the null on differences far too
-   small to matter, so that share saturates at 100% and the flag is
-   effectively always `True` — it fires even on a control window of two
-   adjacent weeks. The PSI values the same function computes *are*
-   sound and do separate the cases cleanly (control 1/8 features above
-   0.25, seasonal shift 2/8, simulated smog event 6/8), so the fix is
-   to threshold on PSI. Measured in
-   [03_drift_and_monitoring.ipynb](notebooks/03_drift_and_monitoring.ipynb).
-   Owner: Ifraz.
-2. **The model comparison is currently one family deep.** XGBoost and
-   the reference baselines are logged; LightGBM, RandomForest and the
-   remaining baselines are not yet run on the versioned dataset, so the
-   per-member table has rows for one member. The infrastructure is in
-   place and shared — see [TEAM_SETUP.md](Documents/TEAM_SETUP.md).
-   Owners: Mudassar, Ifraz.
+1. ~~**The drift detector's retrain flag is wired to the wrong
+   number.**~~ **Fixed by Ifraz.** `retrain_recommended` was set from
+   `drift_share`, Evidently's count of statistically significant
+   columns, which saturates at 100% at our sample sizes — it fired even
+   on a control window of two adjacent weeks. It now thresholds on PSI,
+   an effect size, which does not saturate. Verified on three cases:
+
+   | Case | PSI share | Retrain? |
+   |---|---|---|
+   | Control (two adjacent weeks) | 0.125 | **no** |
+   | Seasonal shift (90 d vs 14 d) | 0.25 | yes |
+   | Simulated smog event | 0.75 | yes |
+
+2. ~~**The model comparison is one family deep.**~~ **Addressed by
+   Mudassar.** A residual-target LightGBM + XGBoost blend now competes
+   against the XGBoost model on the versioned dataset, and
+   `src/models/select_model.py` ranks the candidates. RandomForest,
+   HistGradientBoosting and the remaining baselines are still
+   available but not yet run on the versioned data — see
+   [TEAM_SETUP.md](Documents/TEAM_SETUP.md).
 3. **Two historical runs are not comparable with the current ones.**
    They predate DVC tracking and were trained on a superseded feature
    table; they carry `dataset_provenance: pre-dvc-tracking` and a

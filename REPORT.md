@@ -550,7 +550,7 @@ failed".
 - Grafana dashboard in `monitoring/grafana/dashboards/airwatch.json`
 - Evidently + PSI drift detection in `src/monitoring/drift.py`
 
-### 6.7 Drift detection — and a defect in our own threshold
+### 6.7 Drift detection and the retraining trigger (fixed by Ifraz)
 
 [`notebooks/03_drift_and_monitoring.ipynb`](notebooks/03_drift_and_monitoring.ipynb)
 runs three cases: a control (two adjacent weeks), a real seasonal shift
@@ -562,18 +562,33 @@ and *diagnosably*: the seasonal case moved the **weather**
 (`temperature_2m` PSI 1.65), the simulated case moved the
 **pollutants** (`pm2_5` PSI 2.37).
 
-**OPEN — the retrain flag is wired to the wrong number.**
-`run_drift_check` sets `retrain_recommended` from `drift_share`, which
-is Evidently's count of statistically significant columns. At these
-sample sizes a Kolmogorov–Smirnov test rejects the null on differences
-far too small to matter, so the share saturates at 100% — it reports
-`1.00` even for the control, and `0.75` for the simulated event, making
-the control look *worse*. The PSI values are sound; the boolean on top
-of them is not. The fix is to threshold on PSI. Owner: Ifraz.
+**FIXED — the retrain flag now thresholds on PSI.** It previously came
+from `drift_share`, Evidently's count of statistically significant
+columns. At these sample sizes a Kolmogorov–Smirnov test rejects the
+null on differences far too small to matter, so that share saturates at
+100%: it read `1.00` even for the control window and `0.75` for the
+simulated event, making the control look *worse* than a smog episode.
+The flag was therefore always `True` — an alarm with no information.
 
-This is recorded rather than quietly patched because changing detector
-behaviour belongs in `src/monitoring/drift.py` with tests, not as a
-side effect of writing a report.
+`run_drift_check` now reports `psi_drift_share` (the fraction of
+monitored features whose PSI exceeds 0.25) and derives
+`retrain_recommended` from it. Evidently's share is still recorded for
+reference but no longer drives any decision. `retraining_dag.py` reads
+the detector's own decision rather than re-deriving a threshold, so the
+DAG and the detector cannot disagree about what counts as drift.
+
+Verified end to end on the real dataset:
+
+| Case | Evidently share (saturated) | `psi_drift_share` | Features PSI > 0.25 | `retrain_recommended` |
+|---|---|---|---|---|
+| A — control, two adjacent weeks | 1.00 | **0.125** | 1/8 | **False** |
+| B — seasonal, 90 d vs 14 d | 1.00 | 0.25 | 2/8 | True |
+| C — simulated smog event | 0.75 | **0.75** | 6/8 | True |
+
+The control no longer demands a retrain while both genuine shifts still
+do, and the two kinds remain diagnosable: case B moved the **weather**
+(`temperature_2m` PSI 1.65), case C the **pollutants** (`pm2_5` PSI
+2.37).
 
 ### 6.8 Testing and CI
 
@@ -672,7 +687,7 @@ Two cartographic decisions worth recording:
 | 1 | Public deployment. Intended target is **Oracle Cloud Always Free** as an approved equivalent to AWS — needs the teacher's written sign-off first (`SIMPLE_ROADMAP.md` step 17) | all three |
 | 2 | ~~LightGBM / RandomForest runs~~ Done on 36 cities as a residual LightGBM + XGBoost blend (5.4); repeat on the 84-city DVC dataset | Mudassar |
 | 3 | Baselines re-run on the versioned dataset | Ifraz |
-| 4 | Fix `retrain_recommended` to threshold on PSI (section 6.7) | Ifraz |
+| 4 | ~~Fix `retrain_recommended` to threshold on PSI~~ **Done** (section 6.7), verified on a control, a seasonal shift and a simulated event | Ifraz |
 | 5 | Complete the backfill to all 134 cities (`dvc repro`) | Hassan |
 
 ---
