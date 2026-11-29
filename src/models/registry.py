@@ -167,12 +167,32 @@ def promote(run_id: str, stage: str = STAGING) -> int:
     return version
 
 
-def promote_to_production(version: int, approved_by: str = "team-review") -> int:
+def promote_to_production(
+    version: int,
+    approved_by: str = "team-review",
+    override_reason: str | None = None,
+) -> int:
     """Promote to Production, but only through the quality gate.
 
     This function is deliberately the ONLY path to production. The
     Airflow DAG, the Kubeflow pipeline and the CLI all call it, so the
     gate cannot be bypassed by using a different entry point.
+
+    `override_reason` is the one exception, and it is a break-glass
+    handle rather than a way round the gate. It exists because the gate
+    compares a single number -- test MAE against the incumbent's -- and
+    there are real cases that number cannot see. The case this was
+    written for: a candidate trained on 108 cities beat the deployed
+    84-city model by only 1.1%, under the 2% bar, but the 26 cities
+    neither model was trained on are not in the test set at all, so the
+    gate was blind to the thing that actually made the candidate
+    better.
+
+    Using it is not free. The promotion still runs the gate, still logs
+    every reason the gate objected, and writes them onto the model
+    version as tags, so a deployment made over the gate's objection is
+    permanently legible: who decided, when, why, and what the gate
+    said. An override with no reason is refused outright.
     """
     c = client()
     mv = c.get_model_version(MODEL_NAME, str(version))
@@ -182,11 +202,23 @@ def promote_to_production(version: int, approved_by: str = "team-review") -> int
     prod_mae = current.get("test_mae")
 
     passed, reasons = check_quality_gate(metrics, production_mae=prod_mae)
-    if not passed:
+    if not passed and not override_reason:
         raise RuntimeError(
             "Quality gate REJECTED this candidate; it will not be deployed.\n"
             + "\n".join(f"  - {r}" for r in reasons)
+            + "\n\nIf this is a deliberate decision, re-run with "
+            "--override-reason '<why>' and it will be recorded."
         )
+    if not passed:
+        log.warning(
+            "QUALITY GATE OVERRIDDEN for %s v%d by %s: %s",
+            MODEL_NAME,
+            version,
+            approved_by,
+            override_reason,
+        )
+        for r in reasons:
+            log.warning("  gate objected: %s", r)
 
     c.transition_model_version_stage(
         MODEL_NAME, str(version), PRODUCTION, archive_existing_versions=True
@@ -203,6 +235,22 @@ def promote_to_production(version: int, approved_by: str = "team-review") -> int
     c.set_model_version_tag(
         MODEL_NAME, str(version), "promoted_at", pd.Timestamp.now(tz="UTC").isoformat()
     )
+    c.set_model_version_tag(
+        MODEL_NAME, str(version), "gate_passed", str(passed).lower()
+    )
+    if not passed:
+        # Recorded on the version itself, so anyone looking at what is
+        # deployed sees the objection without having to find the logs.
+        c.set_model_version_tag(MODEL_NAME, str(version), "gate_overridden", "true")
+        c.set_model_version_tag(
+            MODEL_NAME, str(version), "override_reason", override_reason[:480]
+        )
+        c.set_model_version_tag(
+            MODEL_NAME,
+            str(version),
+            "gate_objections",
+            " | ".join(reasons)[:480],
+        )
     log.info(
         "Model %s v%d -> %s (approved by %s)",
         MODEL_NAME,
@@ -444,6 +492,13 @@ def main() -> None:
     p_prod = sub.add_parser("promote-production", help="promote through the gate")
     p_prod.add_argument("--version", type=int, required=True)
     p_prod.add_argument("--approved-by", default="team-review")
+    p_prod.add_argument(
+        "--override-reason",
+        help=(
+            "deploy despite the gate objecting, recording this reason on "
+            "the model version"
+        ),
+    )
 
     p_exp = sub.add_parser("export-production", help="copy the model locally")
     p_exp.add_argument("--dest")
@@ -500,8 +555,11 @@ def main() -> None:
         print(f"Promoted run {args.run_id} -> {MODEL_NAME} v{v} ({args.stage})")
 
     elif args.command == "promote-production":
-        v = promote_to_production(args.version, args.approved_by)
+        v = promote_to_production(args.version, args.approved_by, args.override_reason)
         print(f"{MODEL_NAME} v{v} is now in Production.")
+        if args.override_reason:
+            print("  NOTE: promoted over the quality gate's objection.")
+            print(f"  Reason recorded: {args.override_reason}")
 
     elif args.command == "rollback":
         v = rollback()
