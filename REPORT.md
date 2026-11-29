@@ -594,8 +594,8 @@ do, and the two kinds remain diagnosable: case B moved the **weather**
 
 | | |
 |---|---|
-| Tests | **262 passing** |
-| Coverage | **71.62%** (gate: 70%) |
+| Tests | **294 passing** (+1 skipped without a Postgres service) |
+| Coverage | **71.3%** (gate: 70%) |
 | CI | `.github/workflows/ci.yml` |
 
 CI runs `ruff check src tests pipelines`, `ruff format --check`,
@@ -670,7 +670,7 @@ Two cartographic decisions worth recording:
 | Model trains via a reproducible pipeline (`dvc repro`) | ✅ 5 stages, `dvc.lock` committed |
 | Data + code versions recoverable | ✅ verified by `scripts/demo_dvc_rollback.sh` |
 | Experiments in MLflow | ✅ shared DagsHub server (**OPEN:** 7 runs, 50+ expected) |
-| Tests run in GitHub Actions | ✅ 283 tests incl. a real Postgres integration test (CI service container), coverage ≥ 70% enforced |
+| Tests run in GitHub Actions | ✅ 294 tests incl. a real Postgres integration test (CI service container), coverage ≥ 70% enforced |
 | A failing quality gate blocks deployment | ✅ `scripts/demo_quality_gate.sh` |
 | Model served by Flask in Docker | ✅ |
 | Kubernetes deployment + scaling | ✅ minikube: 3 replicas, probes, pod-kill self-healing, scale 3→5→3 (6.6) |
