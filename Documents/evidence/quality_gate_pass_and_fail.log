@@ -1,0 +1,45 @@
+# Evidence: the quality gate accepts and rejects
+# Specification 3.6 — 'evidence of successful and failed quality gates'
+# Specification 6.5  — 'only eligible models proceed to deployment'
+# Captured: 2026-11-29 07:34 UTC  commit b943cce
+# Source: the shared MLflow server, read-only. No model was trained to produce this.
+# ============================================================
+
+Gate thresholds (configs/model_params.yaml):
+   max_test_mae                           25.0
+   min_improvement_over_baseline_pct      15.0
+   min_improvement_over_production_pct    2.0
+
+21 scored runs:  7 PASSED the gate,  14 were REJECTED
+
+--- REJECTED (logged for comparison, never registered, never served) ---
+  baseline-persistence       unknown   MAE  10.775  ->  improvement 0.0% is below the required 15.0%
+  baseline-rolling_mean      unknown   MAE  11.011  ->  improvement -2.2% is below the required 15.0%
+  baseline-seasonal_naive    unknown   MAE  13.690  ->  improvement -27.1% is below the required 15.0%
+  baseline-rolling_mean      hassan    MAE  13.801  ->  improvement 1.7% is below the required 15.0%
+  baseline-rolling_mean      ifraz     MAE  13.801  ->  improvement 1.7% is below the required 15.0%
+  baseline-rolling_mean      ifraz     MAE  13.801  ->  improvement 1.7% is below the required 15.0%
+  baseline-persistence       hassan    MAE  14.040  ->  improvement 0.0% is below the required 15.0%
+  baseline-persistence       ifraz     MAE  14.040  ->  improvement 0.0% is below the required 15.0%
+  baseline-persistence       ifraz     MAE  14.040  ->  improvement 0.0% is below the required 15.0%
+  baseline-persistence       ifraz     MAE  14.040  ->  improvement 0.0% is below the required 15.0%
+  baseline-seasonal_naive    hassan    MAE  16.859  ->  improvement -20.1% is below the required 15.0%
+  baseline-seasonal_naive    ifraz     MAE  16.859  ->  improvement -20.1% is below the required 15.0%
+  baseline-seasonal_naive    ifraz     MAE  16.859  ->  improvement -20.1% is below the required 15.0%
+  baseline-global_mean       ifraz     MAE  22.413  ->  improvement over baseline -59.9% is below the required 15.0%
+
+--- PASSED ---
+  xgboost-d8-lr0.05-n600     unknown   MAE   6.797  improvement  36.92%
+  xgboost-d8-lr0.05-n400     hassan    MAE   8.247  improvement  41.26%
+  xgboost-d8-lr0.05-n400     hassan    MAE   8.247  improvement  41.26%
+  baseline-decision_tree-12  ifraz     MAE   9.608  improvement  31.50%
+  baseline-decision_tree     ifraz     MAE   9.720  improvement  30.67%
+  baseline-ridge-1.0         ifraz     MAE  11.683  improvement  16.71%
+  baseline-ridge             ifraz     MAE  11.693  improvement  16.59%
+
+Registered versions of 'pm25-forecaster': 1
+   v1  stage=Production  run=49cf5b28  approved_by=hassan  promoted_at=2026-11-28T00:56:51.481483+00:00
+
+14 runs were rejected by the gate and NONE of them became a registered
+version. Only 1 version exists, and it is the one that passed and was then
+approved by a person. That is the gate working, recorded rather than claimed.

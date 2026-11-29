@@ -851,7 +851,7 @@ curl $API/model-info     # shows the old version is back
 | 1 | Architecture diagram + problem | Hassan |
 | 2 | GitHub repo, branches, Pull Requests | all |
 | 3 | DVC time travel (old code → old data) | all |
-| 4 | **MLflow: 50+ runs, filter by member, the comparison table** | all 3 |
+| 4 | **MLflow: runs filterable by member, the comparison table** (no minimum run count is required) | all 3 |
 | 5 | Feast apply + materialize | one |
 | 6 | `dvc repro` + `dvc dag` | one |
 | 7 | Airflow DAG running + a failed task with retries | one |
