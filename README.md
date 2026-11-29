@@ -5,7 +5,7 @@ end-to-end MLOps system: versioned data, tracked experiments, a quality
 gate that can say *no*, a containerised API, and an interactive
 dashboard.
 
-![tests](https://img.shields.io/badge/tests-262%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-294%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-informational)
 ![status](https://img.shields.io/badge/status-academic%20prototype-orange)
@@ -120,6 +120,35 @@ curl localhost:5000/health
 | Grafana | http://localhost:3001 |
 | MLflow (local) | http://localhost:5001 |
 
+### Orchestration, ETL and Kubernetes
+
+```bash
+# Airflow + Postgres warehouse (http://localhost:8080, airflow/airflow)
+docker build -f docker/Dockerfile.airflow -t airwatch-airflow:local .
+# in .env:  AIRFLOW_IMAGE=airwatch-airflow:local  and  AIRFLOW_EXTRA_PIP=
+docker compose -f docker-compose.airflow.yml up airflow-init
+docker compose -f docker-compose.airflow.yml up -d
+
+# ETL: load validated observations into Postgres (host port 5433)
+python -m src.data.load_db             # then: --summary
+# daily retraining: unpause `daily_retrain_dag` in the UI, or
+docker exec airflow-scheduler airflow dags trigger daily_retrain_dag \
+  --conf '{"sample_frac": 0.05}'
+
+# Improved model (residual LightGBM + XGBoost blend) and ranking
+python -m src.models.train_lightgbm --model blend
+python -m src.models.select_model
+python -m src.models.champion status   # promote <dir> | rollback
+
+# Kubeflow pipeline, executed locally inside Linux
+docker build -f docker/Dockerfile.kfp-local -t airwatch-kfp:local .
+docker run --rm -v "$PWD:/work" -w /work -e PYTHONPATH=/work \
+  airwatch-kfp:local python pipelines/kubeflow/run_local.py --max-cities 8
+
+# Kubernetes on minikube (3 replicas, probes, HPA) — see k8s-minikube/
+kubectl apply -k k8s-minikube
+```
+
 ---
 
 ## API
@@ -231,7 +260,7 @@ feature_store/         Feast repo + materialisation demo
 pipelines/
   airflow/dags/        hourly_ingest · ml_orchestrator · retraining
   kubeflow/            pipeline_definition.py → compiled_pipeline.yaml
-tests/                 262 tests across 6 categories
+tests/                 294 tests across 6 categories
 k8s/                   deployment · service · hpa · pdb · networkpolicy
 monitoring/            prometheus.yml · alert_rules.yml · grafana dashboard
 frontend/              React dashboard
@@ -270,7 +299,7 @@ Names only — never commit values. Copy `.env.example` to `.env`.
 ## Testing
 
 ```bash
-pytest -q                                   # 262 tests, 72% coverage
+pytest -q                                   # 294 tests, 71% coverage
 pytest --cov=src --cov-report=term-missing
 ```
 
@@ -385,25 +414,26 @@ Stated plainly, because they affect how the numbers should be read.
 
 Open problems, named rather than left to be discovered.
 
-1. **The drift detector's retrain flag is wired to the wrong number.**
-   `run_drift_check` sets `retrain_recommended` from `drift_share`,
-   which is Evidently's count of statistically significant columns.
-   At our sample sizes (tens of thousands of rows per window) a
-   Kolmogorov–Smirnov test rejects the null on differences far too
-   small to matter, so that share saturates at 100% and the flag is
-   effectively always `True` — it fires even on a control window of two
-   adjacent weeks. The PSI values the same function computes *are*
-   sound and do separate the cases cleanly (control 1/8 features above
-   0.25, seasonal shift 2/8, simulated smog event 6/8), so the fix is
-   to threshold on PSI. Measured in
-   [03_drift_and_monitoring.ipynb](notebooks/03_drift_and_monitoring.ipynb).
-   Owner: Ifraz.
-2. **The model comparison is currently one family deep.** XGBoost and
-   the reference baselines are logged; LightGBM, RandomForest and the
-   remaining baselines are not yet run on the versioned dataset, so the
-   per-member table has rows for one member. The infrastructure is in
-   place and shared — see [TEAM_SETUP.md](Documents/TEAM_SETUP.md).
-   Owners: Mudassar, Ifraz.
+1. ~~**The drift detector's retrain flag is wired to the wrong
+   number.**~~ **Fixed by Ifraz.** `retrain_recommended` was set from
+   `drift_share`, Evidently's count of statistically significant
+   columns, which saturates at 100% at our sample sizes — it fired even
+   on a control window of two adjacent weeks. It now thresholds on PSI,
+   an effect size, which does not saturate. Verified on three cases:
+
+   | Case | PSI share | Retrain? |
+   |---|---|---|
+   | Control (two adjacent weeks) | 0.125 | **no** |
+   | Seasonal shift (90 d vs 14 d) | 0.25 | yes |
+   | Simulated smog event | 0.75 | yes |
+
+2. ~~**The model comparison is one family deep.**~~ **Addressed by
+   Mudassar.** A residual-target LightGBM + XGBoost blend now competes
+   against the XGBoost model on the versioned dataset, and
+   `src/models/select_model.py` ranks the candidates. RandomForest,
+   HistGradientBoosting and the remaining baselines are still
+   available but not yet run on the versioned data — see
+   [TEAM_SETUP.md](Documents/TEAM_SETUP.md).
 3. **Two historical runs are not comparable with the current ones.**
    They predate DVC tracking and were trained on a superseded feature
    table; they carry `dataset_provenance: pre-dvc-tracking` and a

@@ -22,9 +22,13 @@ from airflow.operators.python import PythonOperator
 
 # Airflow runs DAGs from its own working directory, so the project
 # root has to be put on the path explicitly.
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+_REPO = Path(__file__).resolve().parents[3]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+# In the Airflow container DAGs live at /opt/airflow/dags but the project
+# is at /opt/airflow/project, so parents[3] of this file would be "/".
+from src.config import PROJECT_ROOT
 
 DEFAULT_ARGS = {
     "owner": "airwatch-team",
@@ -148,12 +152,13 @@ def check_drift(**context):
     except FileNotFoundError as exc:
         raise AirflowSkipException(f"Drift check skipped: {exc}") from exc
 
-    context["ti"].xcom_push(key="drift_share", value=result["drift_share"])
+    context["ti"].xcom_push(key="psi_drift_share", value=result["psi_drift_share"])
     print(
-        f"Drift share: {result['drift_share']:.2%} "
-        f"({result['n_drifted']}/{result['n_features']} features)"
+        f"PSI drift: {result['psi_drift_share']:.2%} "
+        f"({len(result['drifted_features'])}/{result['n_features']} features), "
+        f"retrain_recommended={result['retrain_recommended']}"
     )
-    return result["drift_share"]
+    return result["psi_drift_share"]
 
 
 with DAG(
