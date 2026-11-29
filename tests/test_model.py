@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from src.config import MODEL_CFG
@@ -183,3 +184,82 @@ def test_model_error_within_regression_threshold(
         metrics["test_mae"] < 40.0
     ), f"test MAE regressed to {metrics['test_mae']:.2f}"
     assert metrics["test_r2"] > 0.0
+
+
+# ──────────────────────────────────────────────────────────────
+# Median imputation
+# ──────────────────────────────────────────────────────────────
+def _frame_with_gaps(rows: int = 4000):
+    """A float32 frame shaped like the real feature table."""
+    rng = np.random.default_rng(0)
+    frame = pd.DataFrame(
+        {
+            "dense": rng.normal(50, 20, rows).astype("float32"),
+            "no_gaps": rng.normal(0, 1, rows).astype("float32"),
+            "hour_like": rng.integers(0, 24, rows).astype("float32"),
+            "mostly_missing": rng.normal(300, 90, rows).astype("float32"),
+            "few_missing": rng.normal(5, 2, rows).astype("float32"),
+        }
+    )
+    # boundary_layer_height is ~18% null in the real table; the lag
+    # columns are a fraction of a percent.
+    for column, fraction in (
+        ("dense", 0.001),
+        ("mostly_missing", 0.177),
+        ("few_missing", 0.006),
+    ):
+        gaps = rng.choice(rows, int(rows * fraction), replace=False)
+        frame.loc[frame.index[gaps], column] = np.nan
+    return frame
+
+
+def test_column_median_imputer_matches_sklearn_exactly():
+    """Our imputer must be a true drop-in for SimpleImputer.
+
+    It exists only because SimpleImputer cannot fit a table of 10.7 M
+    rows -- it wraps the whole matrix in a numpy masked array, which
+    needs several copies of it. Replacing it is only legitimate if the
+    output is identical, so that is asserted against the real thing
+    rather than described in a comment.
+    """
+    from sklearn.impute import SimpleImputer
+
+    from src.models.train_baselines import ColumnMedianImputer
+
+    frame = _frame_with_gaps()
+    assert frame.isna().to_numpy().any(), "fixture should contain gaps"
+
+    reference = SimpleImputer(strategy="median").fit(frame)
+    ours = ColumnMedianImputer().fit(frame)
+
+    assert ours.statistics_ == pytest.approx(reference.statistics_, abs=0.0)
+
+    expected = reference.transform(frame)
+    actual = np.asarray(ours.transform(frame), dtype=np.float64)
+    assert actual.shape == expected.shape
+    assert np.abs(actual - expected).max() == 0.0
+    assert not np.isnan(actual).any()
+
+
+def test_column_median_imputer_leaves_complete_columns_untouched():
+    """A column with no gaps must come back bit-for-bit unchanged."""
+    from src.models.train_baselines import ColumnMedianImputer
+
+    frame = _frame_with_gaps()
+    before = frame["no_gaps"].to_numpy().copy()
+    out = ColumnMedianImputer().fit(frame).transform(frame)
+    assert np.array_equal(out["no_gaps"].to_numpy(), before)
+    assert out["no_gaps"].dtype == np.float32
+
+
+def test_column_median_imputer_preserves_float32():
+    """Imputing must not quietly promote the matrix to float64.
+
+    Promotion is what made the baselines fail in the first place: it
+    doubles a 4 GB matrix to 8 GB.
+    """
+    from src.models.train_baselines import ColumnMedianImputer
+
+    frame = _frame_with_gaps()
+    out = ColumnMedianImputer().fit(frame).transform(frame)
+    assert all(out[c].dtype == np.float32 for c in out.columns)

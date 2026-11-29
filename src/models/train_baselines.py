@@ -28,15 +28,15 @@ from typing import Any
 
 import mlflow
 import numpy as np
+import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.dummy import DummyRegressor
-from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeRegressor
 
 from src.config import MODEL_CFG
-from src.features.splits import chrono_split
 from src.models.evaluate import (
     BASELINES,
     check_quality_gate,
@@ -45,7 +45,7 @@ from src.models.evaluate import (
     summarise,
 )
 from src.models.tracking import log_metrics_safe, log_params_safe, start_run
-from src.models.train_base import load_feature_table, run_training
+from src.models.train_base import load_split, run_training
 
 log = logging.getLogger(__name__)
 
@@ -60,8 +60,12 @@ def run_rule_baseline(method: str) -> dict[str, float]:
     if method not in BASELINES:
         raise ValueError(f"Unknown baseline '{method}'. Options: {list(BASELINES)}")
 
-    df = load_feature_table()
-    _, val, test = chrono_split(df)
+    # A rule-based baseline is only ever evaluated, never fitted, so
+    # the training split is not read at all. Loading the whole feature
+    # table and discarding two thirds of it costs several GB for
+    # nothing.
+    val = load_split("val")
+    test = load_split("test")
 
     with start_run(f"baseline-{method}", "baseline") as run:
         log_params_safe({"method": method, "trainable": False})
@@ -100,13 +104,78 @@ def run_rule_baseline(method: str) -> dict[str, float]:
 # ──────────────────────────────────────────────────────────────
 # Trainable baselines
 # ──────────────────────────────────────────────────────────────
+class ColumnMedianImputer(BaseEstimator, TransformerMixin):
+    """Median imputation that works one column at a time.
+
+    A drop-in replacement for ``SimpleImputer(strategy="median")``,
+    which cannot fit a table this size. scikit-learn computes the
+    medians by wrapping the whole matrix in a ``numpy.ma`` masked
+    array: that allocates a full copy of the data, a one-byte mask per
+    cell, and then sort workspace on top. On the 10.7 M x 100 training
+    split those three come to well over 9 GB and the fit dies in
+    ``numpy.ma.median`` before the model is reached -- which is exactly
+    where ridge and the decision tree were failing.
+
+    Taking the columns one at a time needs one column of workspace
+    (~43 MB here) instead of several copies of the table. The result is
+    identical: scikit-learn's masked median over a column equals
+    ``numpy.nanmedian`` of it, and that equality is asserted against
+    the real implementation in the tests.
+
+    Only columns that actually contain NaN are written to, so the 93 of
+    100 features with none are left completely untouched.
+    """
+
+    def fit(self, X, y=None):
+        frame = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+        self.feature_names_in_ = np.asarray(frame.columns, dtype=object)
+        self.n_features_in_ = frame.shape[1]
+        statistics = np.empty(frame.shape[1], dtype=np.float64)
+        for i in range(frame.shape[1]):
+            statistics[i] = np.nanmedian(frame.iloc[:, i].to_numpy())
+        self.statistics_ = statistics
+        return self
+
+    def transform(self, X):
+        """Fill the gaps in place, like ``SimpleImputer(copy=False)``.
+
+        Returning a filled copy would allocate a second full matrix --
+        4 GB on the training split -- which is the very thing this
+        class exists to avoid. The caller is the training harness,
+        which discards the matrix straight after the fit.
+        """
+        frame = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+        if frame.shape[1] != self.n_features_in_:
+            raise ValueError(
+                f"expected {self.n_features_in_} columns, got {frame.shape[1]}"
+            )
+        for i in range(frame.shape[1]):
+            column = frame.iloc[:, i]
+            if column.isna().any():
+                frame.iloc[:, i] = column.fillna(self.statistics_[i]).astype(
+                    column.dtype
+                )
+        return frame
+
+
 def build_ridge(params: dict[str, Any]):
     """Linear model. Needs imputation + scaling; trees do not."""
+    # copy=False throughout. Each step would otherwise allocate
+    # another full copy of the training matrix, which at 10.7 M rows x
+    # 100 float32 features is 4 GB a time -- three copies for a model
+    # that exists only to be beaten.
     return Pipeline(
         [
-            ("impute", SimpleImputer(strategy="median")),
-            ("scale", StandardScaler()),
-            ("model", Ridge(alpha=params.get("alpha", 1.0), random_state=None)),
+            ("impute", ColumnMedianImputer()),
+            ("scale", StandardScaler(copy=False)),
+            (
+                "model",
+                Ridge(
+                    alpha=params.get("alpha", 1.0),
+                    random_state=None,
+                    copy_X=False,
+                ),
+            ),
         ]
     )
 
@@ -114,7 +183,7 @@ def build_ridge(params: dict[str, Any]):
 def build_tree(params: dict[str, Any]):
     return Pipeline(
         [
-            ("impute", SimpleImputer(strategy="median")),
+            ("impute", ColumnMedianImputer()),
             (
                 "model",
                 DecisionTreeRegressor(
@@ -130,7 +199,7 @@ def build_tree(params: dict[str, Any]):
 def build_mean(params: dict[str, Any]):
     return Pipeline(
         [
-            ("impute", SimpleImputer(strategy="median")),
+            ("impute", ColumnMedianImputer()),
             ("model", DummyRegressor(strategy="mean")),
         ]
     )

@@ -31,19 +31,25 @@ ahead**, from free public data, with no API keys.
 | Cities | 134 defined, covering all 7 administrative units |
 | Data | 2022-08-05 → today, hourly |
 | Model | XGBoost, one global model, `horizon` as a feature |
-| **Test MAE** | **8.25 µg/m³** |
-| Persistence baseline | 14.04 µg/m³ |
-| **Improvement** | **+41.3%** |
-| Test R² | 0.800 |
-| MAE at +1h / +24h | 2.63 / 10.73 µg/m³ |
+| **Test MAE** | **9.66 µg/m³** |
+| Persistence baseline | 16.68 µg/m³ |
+| **Improvement** | **+42.0%** |
+| Test R² | 0.811 |
+| MAE at +1h / +24h | 3.04 / 12.74 µg/m³ |
 | Features | 100 |
-| Feature rows | 11.3 M |
+| Feature rows | 16.3 M |
 
-The model is trained on the 84 cities backfilled so far but serves all
-134, because city identity is encoded continuously (latitude,
+The model is trained on the 108 cities backfilled so far but serves
+all 134, because city identity is encoded continuously (latitude,
 longitude, elevation, log-population) rather than as a categorical —
 there is no per-city parameter that could be missing. Cities outside
 the training set carry additional uncertainty, and the report says so.
+
+These figures are not comparable with the 8.25 MAE quoted before this
+dataset was completed: the test set now includes 24 more cities and the
+persistence baseline on it moved from 14.04 to 16.68, so the problem
+itself got harder. [`REPORT.md`](REPORT.md) section 5 shows the
+working.
 
 ---
 
