@@ -1,0 +1,19 @@
+{
+  "why": "The deployed model was trained and scored on an earlier, 84-city dataset. Comparing its 8.25 MAE with the candidate's 9.66 is a cross-cohort comparison and is invalid. This re-scores the deployed model on the candidate's own test split so the two are comparable.",
+  "test_rows": 3437532,
+  "deployed": {
+    "run_name": "xgboost-d8-lr0.05-n400",
+    "original_test_mae": 8.247322541067136,
+    "rescored_test_mae": 9.76791,
+    "rescored_test_rmse": 17.64337,
+    "rescored_test_r2": 0.80534
+  },
+  "candidate": {
+    "run_name": "xgboost-d8-lr0.05-n400",
+    "test_mae": 9.66317,
+    "test_r2": 0.81144
+  },
+  "candidate_improvement_pct": 1.072,
+  "promotion_threshold_pct": 2.0,
+  "verdict": "fail"
+}

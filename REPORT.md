@@ -291,6 +291,34 @@ that harder problem the model's relative skill went *up* (+42.0% vs
 earlier figure was not wrong; it was measured on an easier subset,
 which is precisely why `dataset_version` is recorded on every run.
 
+**That explanation was then checked rather than left as an argument.**
+The previously deployed model was re-scored on the candidate's own
+test split (`reports/champion_rescore.json`), which is the only
+comparison between the two that means anything:
+
+| On the same 3,437,532 test rows | Test MAE | Test RMSE | Test R² |
+|---|---|---|---|
+| v1 — trained on 84 cities | 9.768 | 17.643 | 0.805 |
+| **v2 — trained on 108 cities** | **9.663** | **17.364** | **0.811** |
+
+The deployed model scores **9.77** on this data, not the 8.25 printed
+on its own run. The gap between those two numbers is the dataset, not
+the model, and it settles the question: nothing regressed.
+
+**The promotion was nevertheless refused.** v2 is better on every
+metric, but by **+1.1%**, and `promote_to_production` requires **+2%**
+over the incumbent before it will replace a deployed model. The gate
+rejected the candidate and v1 stays in Production.
+
+This is worth stating plainly because it is our own preferred result
+being turned down. The first rejection the gate produced was in fact
+wrong-headed — it compared 9.66 against 8.25, two numbers from
+different datasets, which is the very error documented in 6.2. Fixing
+that comparison did not rescue the candidate; it produced a smaller,
+honest gain that still fails the bar. A 1.1% improvement does not
+justify replacing a model that is serving, and the threshold exists so
+that judgement is made before the result is known rather than after.
+
 ### 5.1 Error grows with horizon
 
 | Horizon | MAE (µg/m³) |
