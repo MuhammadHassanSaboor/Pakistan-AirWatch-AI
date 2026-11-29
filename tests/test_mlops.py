@@ -784,3 +784,44 @@ def test_drift_report_is_json_serialisable(tmp_path):
     assert "drifted_features" in payload
     assert isinstance(payload["retrain_recommended"], bool)
     assert "generated_at" in payload
+
+
+# ──────────────────────────────────────────────────────────────
+# Sampled runs must never become deployment candidates
+# ──────────────────────────────────────────────────────────────
+def test_a_sampled_run_is_never_registered():
+    """Hyperparameter sweeps run on a sample for speed.
+
+    Their scores are computed on a fraction of the test split, so they
+    are not comparable with a full run's. Registering them would bury
+    the genuine candidates under dozens of models that never saw the
+    whole dataset.
+    """
+    from src.models.train_base import should_register
+
+    for frac in (0.01, 0.1, 0.3, 0.99):
+        assert should_register(True, frac) is False, frac
+
+
+def test_a_full_run_is_registered():
+    from src.models.train_base import should_register
+
+    for frac in (None, 1.0):
+        assert should_register(True, frac) is True, frac
+
+
+def test_register_false_is_still_honoured_on_a_full_run():
+    """The guard narrows registration; it must never widen it."""
+    from src.models.train_base import should_register
+
+    assert should_register(False, None) is False
+    assert should_register(False, 1.0) is False
+
+
+def test_is_sampled_boundaries():
+    from src.models.train_base import is_sampled
+
+    assert is_sampled(None) is False
+    assert is_sampled(1.0) is False  # the whole table is not a sample
+    assert is_sampled(0.0) is False  # nonsense value, not a sample
+    assert is_sampled(0.5) is True
