@@ -60,24 +60,51 @@ Source: `reports/data_quality.json`, `reports/feature_summary.json`.
 
 | | |
 |---|---|
-| Raw rows | **2,822,112** |
+| Raw rows | **4,087,584** |
 | Raw columns | 26 |
-| Cities with history | **84** (of 134 defined) |
-| Period | 2022-08-05 00:00 → 2026-11-24 23:00 UTC, hourly |
+| Cities with history | **108** (of 134 defined) |
+| Period | 2022-08-05 00:00 → 2026-11-28 23:00 UTC, hourly |
 | Missing values in target | 0 |
 | Schema validation | **pass** |
-| Feature rows | **11,276,772** (2.82 M × 4 horizons) |
+| Feature rows | **16,335,324** (4.09 M × 4 horizons) |
 | Model features | **100** |
+| Dataset version (DVC md5) | `be78c9d1300c4a9ad0dd051cdf765c43` |
 
-**OPEN — the backfill covers 84 of 134 cities.** 50 cities have no
-history, including Karachi and Hyderabad. The consequence is stated
-honestly rather than hidden: the model is *trained* on 84 cities and
+**108 of 134 cities now have history.** 26 do not: 12 were part-way
+through their backfill when it was stopped (including Karachi,
+Hyderabad and Larkana) and 14 were never started. The consequence is
+stated rather than hidden: the model is *trained* on 108 cities and
 *serves* all 134, which it can do because city identity is encoded
 continuously (latitude, longitude, elevation, log-population) and not
-as a categorical — there is no per-city parameter that could be
-missing. Predictions for the other 50 cities are therefore genuine
-model output, but they carry extra uncertainty that the test metrics in
-section 5 do **not** measure.
+as a categorical, so there is no per-city parameter that could be
+missing. Predictions for the other 26 are genuine model output, but
+they carry uncertainty the test metrics in section 5 do **not**
+measure.
+
+**A defect the data-quality gate did not catch.** While capturing
+screenshots, Ifraz noticed that Lahore's series stopped in January
+2025 while the dataset as a whole ran to November 2026 -- a 22-month
+hole in one of the most important cities in the country, which every
+check had passed.
+
+It passed because `per_city_coverage` measured the *fraction of
+non-null target values among the rows a city had*. A city whose series
+simply stops has no rows for the missing period, so it has nothing to
+be null: the old measure scored truncated Lahore at **1.00**, a
+perfect result for data that was 22 months short.
+
+The measure now counts observations against the **calendar** -- the
+hours the dataset spans, not the rows the city happens to have -- and a
+second check, `per_city_series_reaches_end`, fails any city whose last
+observation is more than 30 days behind the dataset's own end. Both
+are in `src/data/validation.py` and both are covered by tests,
+including one that asserts the *old* measure scored the truncated city
+1.00, so the blind spot cannot silently return.
+
+The backfill was then completed for the affected cities and the whole
+pipeline re-run. The combined dataset is exactly
+`108 cities x 37,848 hours = 4,087,584 rows`, with zero cities below
+50% coverage and zero truncated.
 
 Closing it is one resumable command, because `fetch.resume: true`
 makes ingestion skip the city-chunks already downloaded:
@@ -103,7 +130,7 @@ The reanalysis tracks the *shape* of Pakistani air quality (r ≈ 0.67)
 but **understates its magnitude**, and the gap widens in dirtier air.
 
 **The dominant error is the target, not the model.** Our model
-forecasts the reanalysis to 8.25 µg/m³, while the reanalysis itself
+forecasts the reanalysis to 9.66 µg/m³, while the reanalysis itself
 sits 27.38 µg/m³ away from reference instruments. Every number on the
 dashboard should be read as "reanalysis scale"; real air is likely
 dirtier. Low-cost sensors are used for validation only and never for
@@ -227,9 +254,9 @@ Chronological, from `configs/model_params.yaml`:
 
 | Split | Rows | Period |
 |---|---|---|
-| Train | 7,533,564 | → 2025-05-31 |
-| Validation | 1,479,168 | 2025-06-01 → 2025-12-31 |
-| Test | 2,264,040 | 2025-12-31 → |
+| Train | 10,679,040 | → 2025-05-31 |
+| Validation | 2,218,752 | 2025-06-01 → 2025-12-31 |
+| Test | 3,437,532 | 2026-01-01 → 2026-11-28 |
 
 The test set is the most recent period, so the reported error is the
 error on data the model could not have seen — the same situation it
@@ -244,27 +271,67 @@ Source: `reports/train_metrics.json` and
 
 | Metric | Value |
 |---|---|
-| **Test MAE** | **8.25 µg/m³** |
-| Test RMSE | 15.34 |
-| Test R² | 0.800 |
-| Validation MAE | 7.57 |
-| Persistence baseline MAE | 14.04 |
-| **Improvement over baseline** | **+41.3%** |
-| Training time | 2181 s (36 min, laptop CPU) |
+| **Test MAE** | **9.66 µg/m³** |
+| Test RMSE | 17.36 |
+| Test R² | 0.811 |
+| Validation MAE | 9.03 |
+| Persistence baseline MAE | 16.68 |
+| **Improvement over baseline** | **+42.0%** |
+| Training time | 2286 s (38 min, laptop CPU) |
+| Registry version | `pm25-forecaster` v2 |
+
+**Why the MAE rose from 8.25 to 9.66, and why that is not a
+regression.** The 8.25 was measured on the 84-city dataset. This run is
+measured on 108 cities, and the 24 added ones include the volatile air
+of the lower Indus belt. The persistence baseline is the control for
+exactly this: scored on the same test split it moved from 14.04 to
+**16.68**, so the forecasting problem itself became 19% harder. Against
+that harder problem the model's relative skill went *up* (+42.0% vs
++41.3%) and it explains more of the variance (R² 0.811 vs 0.800). The
+earlier figure was not wrong; it was measured on an easier subset,
+which is precisely why `dataset_version` is recorded on every run.
+
+**That explanation was then checked rather than left as an argument.**
+The previously deployed model was re-scored on the candidate's own
+test split (`reports/champion_rescore.json`), which is the only
+comparison between the two that means anything:
+
+| On the same 3,437,532 test rows | Test MAE | Test RMSE | Test R² |
+|---|---|---|---|
+| v1 — trained on 84 cities | 9.768 | 17.643 | 0.805 |
+| **v2 — trained on 108 cities** | **9.663** | **17.364** | **0.811** |
+
+The deployed model scores **9.77** on this data, not the 8.25 printed
+on its own run. The gap between those two numbers is the dataset, not
+the model, and it settles the question: nothing regressed.
+
+**The promotion was nevertheless refused.** v2 is better on every
+metric, but by **+1.1%**, and `promote_to_production` requires **+2%**
+over the incumbent before it will replace a deployed model. The gate
+rejected the candidate and v1 stays in Production.
+
+This is worth stating plainly because it is our own preferred result
+being turned down. The first rejection the gate produced was in fact
+wrong-headed — it compared 9.66 against 8.25, two numbers from
+different datasets, which is the very error documented in 6.2. Fixing
+that comparison did not rescue the candidate; it produced a smaller,
+honest gain that still fails the bar. A 1.1% improvement does not
+justify replacing a model that is serving, and the threshold exists so
+that judgement is made before the result is known rather than after.
 
 ### 5.1 Error grows with horizon
 
 | Horizon | MAE (µg/m³) |
 |---|---|
-| +1 h | **2.63** |
-| +6 h | 9.25 |
-| +12 h | 10.39 |
-| +24 h | **10.73** |
+| +1 h | **3.04** |
+| +6 h | 10.71 |
+| +12 h | 12.17 |
+| +24 h | **12.74** |
 
 The 24-hour error is ~4× the 1-hour error, which is the honest shape of
 this problem: persistence carries the first hour almost entirely, and
 beyond that the model is working. Even at +24 h it beats persistence
-(10.73 vs 14.04).
+(12.74 vs 16.68).
 
 ### 5.2 Baselines
 
@@ -272,17 +339,35 @@ Every training run evaluates a persistence baseline on its own test
 split and logs it as `baseline_mae`, so "we beat the baseline" is
 re-checked on every run rather than asserted once.
 
-| Model | Test MAE |
-|---|---|
-| **XGBoost (production)** | **8.25** |
-| Persistence (tomorrow = today) | 14.04 |
-| Rolling mean | 11.01 |
-| Seasonal naive (same hour yesterday) | 13.69 |
+All four rows below were produced on the **same** dataset version
+(`be78c9d1`) and scored on the same 3,437,532 test rows, so they are
+directly comparable — which the previous version of this table could
+not claim.
 
-*(Rolling-mean and seasonal-naive figures come from a run on an earlier
-dataset cohort — see 6.2 — so they are indicative, not directly
-comparable. Re-running them on the versioned dataset is **OPEN**,
-owner Ifraz.)*
+| Model | Test MAE | Test R² | vs persistence | Gate |
+|---|---|---|---|---|
+| **XGBoost (production)** | **9.66** | **0.811** | **+42.0%** | **PASS** |
+| Rolling mean | 16.35 | 0.592 | +2.0% | fail |
+| Persistence (tomorrow = today) | 16.68 | 0.505 | — | fail |
+| Seasonal naive (same hour yesterday) | 19.91 | 0.356 | −19.4% | fail |
+
+The three baselines failing the gate is the gate working: none of them
+reaches the required +15% over persistence, and none was registered as
+a deployment candidate.
+
+Seasonal naive being *worse* than persistence (−19.4%) is worth
+stating plainly — yesterday's value at the same hour is a poorer guide
+than the last observed hour, because Pakistani PM2.5 is dominated by
+multi-day smog episodes rather than by a clean daily cycle.
+
+*(Ridge, decision tree and global mean are **not** in this table. They
+are dense scikit-learn fits, and at 10.7 M x 100 features the
+imputation step alone needs several copies of a 4 GB matrix; three
+attempts exhausted the 16 GB development machine. Their last measured
+figures are on the earlier cohort `b3dce04a` and are therefore not
+comparable with the rows above, so they are deliberately omitted rather
+than mixed in. **OPEN**, and it needs a larger machine, not more
+code.)*
 
 ### 5.3 Quality gate
 
@@ -343,18 +428,18 @@ challenger to the blend (−3.6%; promotion requires ≥ +2%), which is
 the governance working as intended.
 
 *Scope note:* these are 36-city numbers, so they are not directly
-comparable with the 84-city 8.25 in the table above (the largest
+comparable with the 108-city 9.66 in the table above (the largest
 cities are the most polluted, so every model's MAE is higher there).
 
-**Outcome — the blend was not confirmed on the 84-city dataset.** The
+**Outcome — the blend was not confirmed on the full dataset.** The
 like-for-like run was started and deliberately stopped after 2.5 hours,
 with the team choosing to spend the remaining time on deliverables
 rather than compute. So the position is:
 
 * On identical 36-city data, under the same harness, the blend wins on
   every metric and every horizon. That comparison is sound.
-* On the 84-city dataset the project actually deploys on, only XGBoost
-  has been measured.
+* On the 108-city dataset the project actually deploys on, only
+  XGBoost has been measured.
 * **XGBoost therefore remains in Production**, because a model is not
   promoted on evidence from a different dataset — which is the same
   rule, applied to our own preferred result.
@@ -730,10 +815,10 @@ Two cartographic decisions worth recording:
 |---|---|---|
 | 1 | **Cloud deployment.** §3.9 is explicit that *"local execution alone is insufficient"* and lists AWS services; a budget alert must be set **before** deploying. Oracle Cloud Always Free is our intended equivalent and needs the teacher's written sign-off first | all three |
 | 2 | **Screenshots of the running systems** — Airflow, Kubeflow, Kubernetes, Grafana alert, Feast. The code and the runs exist; the UI captures do not. See [`Documents/evidence/README.md`](Documents/evidence/README.md) | Mudassar, Ifraz |
-| 3 | ~~LightGBM / RandomForest runs~~ **Done** on 36 cities as a residual blend (5.4). The 84-city confirmation was started and deliberately cancelled (5.4) | Mudassar |
-| 4 | ~~Baselines re-run on the versioned dataset~~ **Done** — persistence, seasonal naive, rolling mean, ridge, decision tree, global mean, all on `b3dce04a` | Ifraz |
+| 3 | ~~LightGBM / RandomForest runs~~ **Done** on 36 cities as a residual blend (5.4). The full-dataset confirmation was started and deliberately cancelled (5.4) | Mudassar |
+| 4 | Baselines on the current dataset — **persistence, seasonal naive and rolling mean done** on `be78c9d1` (5.2). Ridge, decision tree and global mean do not fit in 16 GB at this scale and remain on the older `b3dce04a` | Ifraz |
 | 5 | ~~Fix `retrain_recommended` to threshold on PSI~~ **Done** (6.7), verified on a control, a seasonal shift and a simulated event | Ifraz |
-| 6 | Complete the backfill to all 134 cities (`dvc repro`); 84 have history today | Hassan |
+| 6 | Complete the backfill to all 134 cities (`dvc repro`); **108 have history today**, 12 are part-downloaded and 14 unstarted (2.2) | Hassan |
 
 ---
 

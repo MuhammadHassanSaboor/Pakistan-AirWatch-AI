@@ -165,3 +165,96 @@ def test_slugify_produces_stable_keys():
 def test_key_cities_present(city):
     df = build_city_table()
     assert city in set(df.city_id), f"{city} missing from the reference table"
+
+
+# ──────────────────────────────────────────────────────────────
+# A city whose series simply stops
+# ──────────────────────────────────────────────────────────────
+#
+# This is the failure these two checks exist for, and the one the
+# original coverage check could not see. Twelve cities in the real
+# dataset — Lahore among them — held 8,664 perfectly non-null hours and
+# ended in July 2023 while every other city ran to November 2026. The
+# check measured `notna().mean()`, the share of EXISTING rows that are
+# non-null, so those cities scored a flawless 1.00 and the dataset
+# passed. The model was then trained, validated and reported on without
+# its largest city appearing in the validation or test split at all.
+
+
+def _city_frame(city_id: str, start: str, hours: int) -> pd.DataFrame:
+    """A clean series: no nulls, no gaps, just a chosen length."""
+    stamps = pd.date_range(start, periods=hours, freq="h", tz="UTC")
+    return pd.DataFrame({"city_id": city_id, "timestamp": stamps, "pm2_5": 42.0})
+
+
+@pytest.fixture
+def truncated_dataset() -> pd.DataFrame:
+    """Two full cities plus one that stops a quarter of the way in."""
+    hours = 24 * 400
+    return pd.concat(
+        [
+            _city_frame("alpha", "2024-01-01", hours),
+            _city_frame("beta", "2024-01-01", hours),
+            _city_frame("stops_early", "2024-01-01", hours // 4),
+        ],
+        ignore_index=True,
+    )
+
+
+def test_truncated_city_fails_coverage(truncated_dataset):
+    report = check_quality(truncated_dataset)
+    check = next(c for c in report["checks"] if c["check"] == "per_city_coverage")
+    assert not check["passed"]
+    assert check["detail"]["cities_below_50pct"] == 1
+    assert "stops_early" in check["detail"]["worst"]
+
+
+def test_truncated_city_fails_the_reaches_end_check(truncated_dataset):
+    report = check_quality(truncated_dataset)
+    check = next(
+        c for c in report["checks"] if c["check"] == "per_city_series_reaches_end"
+    )
+    assert not check["passed"]
+    assert check["detail"]["cities_truncated"] == 1
+    assert "stops_early" in check["detail"]["worst"]
+
+
+def test_the_old_null_based_measure_would_have_missed_it(truncated_dataset):
+    """Why the measure had to change, asserted rather than described.
+
+    Every row of the truncated city is non-null, so the previous
+    implementation — `groupby(city).pm2_5.notna().mean()` — gives it a
+    perfect score. Keeping this test means nobody can quietly revert to
+    the cheaper measure without a red test explaining why not.
+    """
+    per_city = truncated_dataset.groupby("city_id")["pm2_5"].apply(
+        lambda s: s.notna().mean()
+    )
+    assert per_city["stops_early"] == 1.0  # flawless, and wrong
+    assert (per_city >= 0.50).all()  # the old check saw nothing
+
+    # The calendar-based measure disagrees.
+    check = next(
+        c
+        for c in check_quality(truncated_dataset)["checks"]
+        if c["check"] == "per_city_coverage"
+    )
+    assert check["detail"]["worst"]["stops_early"] < 0.50
+
+
+def test_a_healthy_dataset_passes_both_checks():
+    """The checks must not fire on data that is merely imperfect."""
+    hours = 24 * 400
+    df = pd.concat(
+        [
+            _city_frame("alpha", "2024-01-01", hours),
+            _city_frame("beta", "2024-01-01", hours),
+        ],
+        ignore_index=True,
+    )
+    # a scattering of nulls, well under the thresholds
+    df.loc[df.sample(frac=0.05, random_state=0).index, "pm2_5"] = None
+    report = check_quality(df)
+    for name in ("per_city_coverage", "per_city_series_reaches_end"):
+        check = next(c for c in report["checks"] if c["check"] == name)
+        assert check["passed"], (name, check["detail"])

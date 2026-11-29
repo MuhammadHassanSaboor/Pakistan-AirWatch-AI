@@ -302,8 +302,8 @@ to +24h) shows that a 24-hour forecast is far less certain than a
 3. Accuracy varies by region, worst where data is sparsest
 4. 3.3 years of history, not the 12 originally proposed
 5. Coarse spatial resolution — one grid extraction per city
-6. Training coverage is currently 84 cities; the model generalises to
-   all 134 because city identity is encoded continuously, but cities
+6. Training coverage is currently 108 cities; the model generalises
+   to all 134 because city identity is encoded continuously, but cities
    outside the training set carry additional uncertainty
 7. Non-commercial use only while on the free tier
 8. Forecast horizon is capped at 24 hours

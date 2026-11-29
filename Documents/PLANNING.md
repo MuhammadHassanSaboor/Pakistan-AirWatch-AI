@@ -138,28 +138,32 @@ three people reporting incomparable numbers.
 
 ### Results so far
 
-Trained on 84 cities / 11.3 M feature rows. Test window is
-2026-01-01 → today, which contains a full smog season.
+Trained on 108 cities / 16.3 M feature rows. Test window is
+2026-01-01 → 2026-11-28, which contains a full smog season.
 
 | Model | test MAE | test R² | vs persistence | Gate |
 |---|---|---|---|---|
-| **XGBoost** d8 lr0.05 n400 | **8.247** | **0.800** | **+41.3%** | **PASS** |
-| persistence (reference) | 14.040 | — | — | FAIL (by definition) |
+| **XGBoost** d8 lr0.05 n400 | **9.663** | **0.811** | **+42.0%** | **PASS** |
+| rolling mean | 16.348 | 0.592 | +2.0% | FAIL |
+| persistence (reference) | 16.675 | 0.505 | — | FAIL (by definition) |
+| seasonal naive | 19.914 | 0.356 | −19.4% | FAIL |
 
 Error by lead time, which a single averaged number would hide:
 
 | Horizon | MAE (µg/m³) |
 |---|---|
-| +1 h | 2.63 |
-| +6 h | 9.25 |
-| +12 h | 10.39 |
-| +24 h | 10.73 |
+| +1 h | 3.04 |
+| +6 h | 10.71 |
+| +12 h | 12.17 |
+| +24 h | 12.74 |
 
-Earlier run on the first 36 cities: MAE 6.80, +36.9%. The absolute
-error rose with the larger city set because it adds heavily polluted
-Punjab and Sindh cities — the baseline rose too (10.78 → 14.04), and
-the model's *relative* advantage improved. This is why the baseline is
-logged on every run: an absolute MAE means nothing on its own.
+The absolute error has risen twice as the city set grew: 6.80 on the
+first 36 cities, 8.25 on 84, 9.66 on 108. Each time the baseline rose
+with it (10.78 → 14.04 → 16.68), because each expansion adds more
+heavily polluted and more volatile Punjab and Sindh air, and each time
+the model's *relative* advantage improved (+36.9% → +41.3% → +42.0%).
+This is exactly why the baseline is logged on every run: an absolute
+MAE means nothing without the dataset it was measured on.
 
 The three baselines *failing* the quality gate is the gate working
 correctly: a baseline is a yardstick, never a deployable model.

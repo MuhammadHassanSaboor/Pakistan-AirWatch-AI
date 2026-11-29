@@ -259,20 +259,42 @@ def add_spatial_features(
         index="timestamp", columns="city_id", values=lag_col, aggfunc="first"
     )
 
-    neighbour_mean = pd.DataFrame(index=wide.index)
+    # Build every neighbour column first and concatenate once. Assigning
+    # them one at a time into a DataFrame inserts 100+ separate blocks,
+    # which pandas then has to consolidate.
+    columns = {}
     for city, neigh in neighbours.items():
         present = [n for n in neigh if n in wide.columns]
-        neighbour_mean[city] = wide[present].mean(axis=1) if present else np.nan
+        columns[city] = (
+            wide[present].mean(axis=1)
+            if present
+            else pd.Series(np.nan, index=wide.index)
+        )
+    neighbour_mean = pd.concat(columns, axis=1)
+    del wide, columns
 
-    long = (
-        neighbour_mean.stack(future_stack=True)
-        .rename("neighbour_pm25_lag1h")
-        .reset_index()
-    )
-    long.columns = ["timestamp", "city_id", "neighbour_pm25_lag1h"]
+    # Align on (timestamp, city_id) by index lookup rather than
+    # df.merge.
+    #
+    # A merge builds a whole new DataFrame: at this point df carries
+    # ~70 float32 columns over millions of rows, so pandas must
+    # consolidate them into one contiguous block to copy it -- a single
+    # allocation above a gigabyte, on top of the df and the lookup
+    # table already held. That is what made this step the peak of the
+    # whole feature build, and on a 16 GB laptop it raised
+    # _ArrayMemoryError outright once the city count grew.
+    #
+    # Reindexing a Series onto a MultiIndex of the existing columns
+    # returns the values already in df's row order, so the result is
+    # assigned as one new column and nothing else is rewritten.
+    lookup = neighbour_mean.stack(future_stack=True)
+    lookup.index = lookup.index.set_names(["timestamp", "city_id"])
+    del neighbour_mean
 
-    df = df.merge(long, on=["timestamp", "city_id"], how="left")
-    df["neighbour_pm25_lag1h"] = df["neighbour_pm25_lag1h"].astype("float32")
+    target = pd.MultiIndex.from_arrays([df["timestamp"], df["city_id"]])
+    df["neighbour_pm25_lag1h"] = lookup.reindex(target).to_numpy(dtype="float32")
+    del lookup, target
+
     df["neighbour_diff"] = (df[lag_col] - df["neighbour_pm25_lag1h"]).astype("float32")
 
     return df
@@ -332,15 +354,18 @@ def make_supervised(
 # ──────────────────────────────────────────────────────────────
 # Pipeline entry point
 # ──────────────────────────────────────────────────────────────
-def build_features(
+def engineer_features(
     raw: pd.DataFrame,
     cities: pd.DataFrame | None = None,
-    horizons: list[int] | None = None,
     target: str = TARGET,
 ) -> pd.DataFrame:
-    """Raw hourly observations -> model-ready supervised table."""
-    horizons = horizons or list(MODEL_CFG["horizons"])
+    """Everything except the horizon expansion: one row per city-hour.
 
+    Split out of ``build_features`` so the expensive part can be done
+    once and the horizons streamed afterwards. Expanding in memory
+    holds four copies of this table plus the concatenated result, which
+    is five times a table that is already gigabytes.
+    """
     df = raw.copy()
     df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
     df = df.sort_values(["city_id", "timestamp"]).reset_index(drop=True)
@@ -367,18 +392,39 @@ def build_features(
     df = add_spatial_features(df)
 
     df = add_static_features(df)
+    return df
+
+
+def drop_rows_without_history(df: pd.DataFrame, target: str = TARGET) -> pd.DataFrame:
+    """Rows with no recent history cannot be predicted from."""
+    essential = [f"{target}_lag_1h", f"{target}_lag_24h"]
+    present = [c for c in essential if c in df.columns]
+    if not present:
+        return df
+    before = len(df)
+    out = df.dropna(subset=present)
+    log.info("Dropped %d rows lacking essential lags", before - len(out))
+    return out
+
+
+def build_features(
+    raw: pd.DataFrame,
+    cities: pd.DataFrame | None = None,
+    horizons: list[int] | None = None,
+    target: str = TARGET,
+) -> pd.DataFrame:
+    """Raw hourly observations -> model-ready supervised table.
+
+    Builds the whole table in memory. Fine for tests and small slices;
+    `src/features/build_features.py` streams instead for the full
+    dataset, which does not fit in memory on a laptop.
+    """
+    horizons = horizons or list(MODEL_CFG["horizons"])
+    df = engineer_features(raw, cities=cities, target=target)
 
     log.info("Reshaping to supervised format for horizons %s...", horizons)
     df = make_supervised(df, horizons=horizons, target=target)
-
-    # Rows with no recent history cannot be predicted from.
-    essential = [f"{target}_lag_1h", f"{target}_lag_24h"]
-    present = [c for c in essential if c in df.columns]
-    if present:
-        before = len(df)
-        df = df.dropna(subset=present)
-        log.info("Dropped %d rows lacking essential lags", before - len(df))
-
+    df = drop_rows_without_history(df, target=target)
     return df.reset_index(drop=True)
 
 

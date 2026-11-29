@@ -86,43 +86,43 @@ stages:
     outs:
     - path: data/raw/airquality_hourly.parquet
       hash: md5
-      md5: c44c27395799c1bc4df9e44c0d3cef26
-      size: 63734226
+      md5: be78c9d1300c4a9ad0dd051cdf765c43
+      size: 92912084
   validate:
     cmd: python -m src.data.validation --strict
     deps:
     - path: data/raw/airquality_hourly.parquet
       hash: md5
-      md5: c44c27395799c1bc4df9e44c0d3cef26
-      size: 63734226
+      md5: be78c9d1300c4a9ad0dd051cdf765c43
+      size: 92912084
     - path: src/data/validation.py
       hash: md5
-      md5: 059340d3104943619fee7b0f5d000e70
-      size: 11679
+      md5: fdfab2fa6d29094411570e4aae2d9110
+      size: 13881
     outs:
     - path: reports/data_quality.json
       hash: md5
-      md5: 4c40731df0be3f653bc13b941c6e663a
-      size: 6413
+      md5: db11ae67f5750122915c1339e9ff5fce
+      size: 6719
   features:
     cmd: python -m src.features.build_features
     deps:
     - path: data/raw/airquality_hourly.parquet
       hash: md5
-      md5: c44c27395799c1bc4df9e44c0d3cef26
-      size: 63734226
+      md5: be78c9d1300c4a9ad0dd051cdf765c43
+      size: 92912084
     - path: data/reference/pakistan_cities.csv
       hash: md5
       md5: 45256a97c7bb092bba5ef218ac15025e
       size: 7515
     - path: src/features/build_features.py
       hash: md5
-      md5: 2959fe7d979a205bea13279edcd9fe5f
-      size: 3423
+      md5: cc77f78fc708055a762cdc86c23b7390
+      size: 5712
     - path: src/features/preprocessing.py
       hash: md5
-      md5: def490e8665cace5b3fbf04e66fda9da
-      size: 16722
+      md5: 1473e7528eb7f5091d7d8ee0a2f3dc7a
+      size: 18717
     params:
       configs/model_params.yaml:
         features:
@@ -160,19 +160,19 @@ stages:
     outs:
     - path: data/processed/features.parquet
       hash: md5
-      md5: b3dce04aad6b7bb9d829a9ffd94edce2
-      size: 1324635702
+      md5: 22c11e5c12447c3bf79d54896b8923ee
+      size: 1935345734
     - path: reports/feature_summary.json
       hash: md5
-      md5: e4452bc2497e3f16ff742f958a2209b6
-      size: 2658
+      md5: 0a741522016d8e2b14bd838a5bae2f7a
+      size: 2660
   train:
     cmd: python -m src.models.train_xgboost
     deps:
     - path: data/processed/features.parquet
       hash: md5
-      md5: b3dce04aad6b7bb9d829a9ffd94edce2
-      size: 1324635702
+      md5: 22c11e5c12447c3bf79d54896b8923ee
+      size: 1935345734
     - path: src/features/splits.py
       hash: md5
       md5: 4d9625f5374259de644e5d1056ae518c
@@ -183,8 +183,8 @@ stages:
       size: 9193
     - path: src/models/train_base.py
       hash: md5
-      md5: a86e39431274172ebf10cdc243f4f57e
-      size: 10091
+      md5: d5f55af648d6963e59726eb569fe57cf
+      size: 17172
     - path: src/models/train_xgboost.py
       hash: md5
       md5: e67a0fc940b8b9a6412ab83d4f07f003
@@ -214,5 +214,5 @@ stages:
     outs:
     - path: reports/train_metrics.json
       hash: md5
-      md5: 802c2e0de53bd5017ce5e24c3b3a79b7
-      size: 456
+      md5: d6b27f295d8a516201e0d4e02cea8af2
+      size: 458
