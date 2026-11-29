@@ -205,3 +205,178 @@ def test_selection_returns_none_when_nothing_passes(tmp_path):
         quality_gate_passed=False,
     )
     assert select(load_candidates(tmp_path))["selected_run"] is None
+
+
+# ── candidates must share a dataset to be ranked ──────────────────
+#
+# Ranking by test_mae is only meaningful when both models were scored
+# on the same test split. baseline_mae is the error of a persistence
+# forecast on a run's own split, so it depends on the data alone: two
+# runs that saw the same split agree on it exactly.
+
+
+def test_selection_names_a_winner_when_candidates_share_a_dataset(tmp_path):
+    for name, run, mae in [
+        ("train_metrics.json", "hassan-xgb", 8.25),
+        ("train_metrics_blend.json", "mudassar-blend", 7.90),
+    ]:
+        _write(
+            tmp_path,
+            name,
+            run_name=run,
+            test_mae=mae,
+            mae_h24=mae + 2,
+            baseline_mae=14.040491370530798,
+            quality_gate_passed=True,
+        )
+    result = select(load_candidates(tmp_path))
+    assert result["comparable"] is True
+    assert result["n_cohorts"] == 1
+    assert result["selected_run"] == "mudassar-blend"
+
+
+def test_selection_refuses_to_rank_across_datasets(tmp_path):
+    """The real failure this guards against.
+
+    Two runs, and the one with the *better* MAE has the *worse* R2 --
+    impossible on a shared test set, and the signature of two different
+    datasets. Ranking them would crown whichever model happened to get
+    the easier split.
+    """
+    _write(
+        tmp_path,
+        "train_metrics.json",
+        run_name="on-84-cities",
+        test_mae=8.25,
+        test_r2=0.80,
+        mae_h24=10.73,
+        baseline_mae=14.040491370530798,
+        quality_gate_passed=True,
+    )
+    _write(
+        tmp_path,
+        "train_metrics_other.json",
+        run_name="on-36-cities",
+        test_mae=6.80,
+        test_r2=0.70,
+        mae_h24=9.0,
+        baseline_mae=10.775194832819201,
+        quality_gate_passed=True,
+    )
+    result = select(load_candidates(tmp_path))
+    assert result["comparable"] is False
+    assert result["n_cohorts"] == 2
+    # The lower MAE must NOT win just because it is lower.
+    assert result["selected_run"] is None
+    assert result["selected_test_mae"] is None
+
+
+def test_selection_prefers_the_dvc_hash_over_the_baseline_heuristic(tmp_path):
+    """Same baseline by coincidence, different data by hash."""
+    _write(
+        tmp_path,
+        "train_metrics.json",
+        run_name="a",
+        test_mae=8.0,
+        baseline_mae=14.0,
+        dataset_version="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        quality_gate_passed=True,
+    )
+    _write(
+        tmp_path,
+        "train_metrics_b.json",
+        run_name="b",
+        test_mae=7.0,
+        baseline_mae=14.0,
+        dataset_version="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        quality_gate_passed=True,
+    )
+    result = select(load_candidates(tmp_path))
+    assert result["comparable"] is False
+    assert result["selected_run"] is None
+
+
+def test_main_writes_the_selection_and_names_a_winner(tmp_path, monkeypatch, capsys):
+    from src.models import select_model as sm
+
+    for name, run, mae in [
+        ("train_metrics.json", "hassan-xgb", 8.25),
+        ("train_metrics_blend.json", "mudassar-blend", 7.90),
+    ]:
+        _write(
+            tmp_path,
+            name,
+            model_family=run.split("-")[0],
+            run_name=run,
+            test_mae=mae,
+            mae_h24=mae + 2,
+            baseline_mae=14.040491370530798,
+            quality_gate_passed=True,
+        )
+    monkeypatch.setattr(sm, "REPORTS", tmp_path)
+    sm.main()
+
+    written = json.loads(
+        (tmp_path / "model_selection.json").read_text(encoding="utf-8")
+    )
+    assert written["selected_run"] == "mudassar-blend"
+    assert written["comparable"] is True
+    assert "mudassar-blend" in capsys.readouterr().out
+
+
+def test_main_exits_nonzero_when_candidates_are_incomparable(
+    tmp_path, monkeypatch, capsys
+):
+    """A silent "no winner" would look like success to dvc repro."""
+    from src.models import select_model as sm
+
+    _write(
+        tmp_path,
+        "train_metrics.json",
+        run_name="a",
+        test_mae=8.25,
+        baseline_mae=14.04,
+        quality_gate_passed=True,
+    )
+    _write(
+        tmp_path,
+        "train_metrics_b.json",
+        run_name="b",
+        test_mae=6.80,
+        baseline_mae=10.77,
+        quality_gate_passed=True,
+    )
+    monkeypatch.setattr(sm, "REPORTS", tmp_path)
+
+    with pytest.raises(SystemExit) as exc:
+        sm.main()
+    assert exc.value.code == 1
+    assert "REFUSING" in capsys.readouterr().out
+    # The report is still written, so the problem is inspectable.
+    assert (tmp_path / "model_selection.json").exists()
+
+
+def test_main_fails_clearly_with_no_candidates(tmp_path, monkeypatch):
+    from src.models import select_model as sm
+
+    monkeypatch.setattr(sm, "REPORTS", tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        sm.main()
+    assert "train a model first" in str(exc.value)
+
+
+def test_untracked_dataset_version_falls_back_to_the_baseline(tmp_path):
+    """`untracked` is not an identity -- two such runs may differ."""
+    for name, run in [("train_metrics.json", "a"), ("train_metrics_b.json", "b")]:
+        _write(
+            tmp_path,
+            name,
+            run_name=run,
+            test_mae=8.0,
+            baseline_mae=14.040491370530798,
+            dataset_version="untracked",
+            quality_gate_passed=True,
+        )
+    result = select(load_candidates(tmp_path))
+    assert result["comparable"] is True
+    assert next(iter(result["cohorts"])).startswith("baseline_mae:")

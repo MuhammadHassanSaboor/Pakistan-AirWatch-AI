@@ -9,6 +9,22 @@ Selection is a recommendation, not a promotion: moving a model to
 Production still goes through ``src.models.registry promote-production``,
 which re-checks the gate and requires a human.
 
+Candidates must share a dataset
+-------------------------------
+Ranking two models by ``test_mae`` only means something if both were
+scored on the *same* test split. Three people fetching from a rolling
+API on three different days is exactly how that assumption breaks, and
+the project has already been bitten by it: two XGBoost runs exist where
+the one with the better MAE has the worse R2, which is impossible on a
+shared test set.
+
+So the candidates are grouped into cohorts first, and a winner is named
+only when there is exactly one cohort. The cohort key is
+``dataset_version`` (the DVC md5) when a run recorded it, otherwise
+``baseline_mae`` -- the error of a persistence forecast on the run's own
+test split, which depends only on the data, so two runs that saw the
+same split agree on it to the full float.
+
     python -m src.models.select_model
 """
 
@@ -44,13 +60,43 @@ def load_candidates(reports_dir: Path = REPORTS) -> list[dict[str, Any]]:
     return out
 
 
+def cohort_key(candidate: dict[str, Any]) -> str:
+    """Identify the dataset a candidate was scored on.
+
+    Prefers the DVC hash; falls back to the persistence baseline, which
+    is a property of the data and not of the model. Returns "unknown"
+    when neither is recorded, so such a run can be excluded rather than
+    silently assumed comparable.
+    """
+    version = candidate.get("dataset_version")
+    if version and version != "untracked":
+        return f"dvc:{version}"
+    baseline = candidate.get("baseline_mae")
+    if baseline is not None:
+        return f"baseline_mae:{float(baseline)!r}"
+    return "unknown"
+
+
+def group_by_cohort(candidates: list[dict[str, Any]]) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    for c in candidates:
+        groups.setdefault(cohort_key(c), []).append(c)
+    return groups
+
+
 def select(candidates: list[dict[str, Any]]) -> dict[str, Any]:
     ranked = sorted(
         candidates,
         key=lambda c: (c[PRIMARY], c.get(TIEBREAK, float("inf"))),
     )
+    cohorts = group_by_cohort(ranked)
+    comparable = len(cohorts) == 1
+
     eligible = [c for c in ranked if c.get("quality_gate_passed")]
-    best = eligible[0] if eligible else None
+    # A winner is named only when every candidate saw the same data.
+    # Picking one anyway -- by "most runs", say -- would eventually
+    # crown a model that merely trained on an easier split.
+    best = eligible[0] if (eligible and comparable) else None
 
     table = [
         {
@@ -72,6 +118,12 @@ def select(candidates: list[dict[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {
         "n_candidates": len(candidates),
         "n_passed_gate": len(eligible),
+        "comparable": comparable,
+        "n_cohorts": len(cohorts),
+        "cohorts": {
+            key: [c.get("run_name") for c in members]
+            for key, members in cohorts.items()
+        },
         "selected_run": best.get("run_name") if best else None,
         "selected_family": best.get("model_family") if best else None,
         "selected_test_mae": best[PRIMARY] if best else None,
@@ -88,7 +140,9 @@ def select(candidates: list[dict[str, Any]]) -> dict[str, Any]:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
-    candidates = load_candidates()
+    # Read the module constant at call time, not from the default
+    # argument, which is bound at import and cannot be redirected.
+    candidates = load_candidates(REPORTS)
     if not candidates:
         raise SystemExit("No reports/train_metrics*.json found — train a model first.")
 
@@ -103,7 +157,23 @@ def main() -> None:
             f"{(row['run_name'] or '-')[:34]:<34} {row[PRIMARY]:>9.4f}  "
             f"{'PASS' if row['quality_gate_passed'] else 'FAIL'}"
         )
-    print(f"\nSelected: {result['selected_run']}  ({result['selected_family']})")
+    if not result["comparable"]:
+        print(f"\n{'=' * 68}")
+        print(f"REFUSING to pick a winner: {result['n_cohorts']} dataset cohorts.")
+        print("These candidates were scored on different test splits, so their")
+        print("MAEs are not comparable and any ranking would be meaningless:")
+        for key, runs in result["cohorts"].items():
+            print(f"  {key}")
+            for r in runs:
+                print(f"      {r}")
+        print("\nRetrain every candidate on the versioned dataset, then re-run:")
+        print("    dvc pull && dvc repro")
+        print("=" * 68)
+        print(f"Written:  {out}")
+        raise SystemExit(1)
+
+    print(f"\nCohort:   {next(iter(result['cohorts']))}  (all candidates agree)")
+    print(f"Selected: {result['selected_run']}  ({result['selected_family']})")
     print(f"Written:  {out}")
 
 
