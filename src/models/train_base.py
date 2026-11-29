@@ -67,6 +67,28 @@ def load_feature_table(path: str | Path | None = None) -> pd.DataFrame:
     return df
 
 
+def is_sampled(sample_frac: float | None) -> bool:
+    """True when a run saw only part of the feature table."""
+    return bool(sample_frac is not None and 0 < sample_frac < 1)
+
+
+def should_register(register: bool, sample_frac: float | None) -> bool:
+    """Whether a run may become a registered deployment candidate.
+
+    A model fitted on a fraction of the data is an experiment, not a
+    release candidate, so it is never registered however good its score
+    looks — its score is not even comparable with a full run's, because
+    it was computed on a fraction of the test split.
+
+    This matters because hyperparameter sweeps run sampled for speed.
+    Left unguarded, one sweep registers dozens of versions and buries
+    the genuine candidates among models that never saw the full dataset.
+    The run is still logged to MLflow in full, so the sweep stays
+    reviewable and comparable within itself.
+    """
+    return bool(register) and not is_sampled(sample_frac)
+
+
 def run_training(
     *,
     model_family: str,
@@ -84,10 +106,14 @@ def run_training(
     data_path = data_path or DATA_CFG["paths"]["processed"]
     df = load_feature_table(data_path)
 
-    if sample_frac and 0 < sample_frac < 1:
+    sampled = is_sampled(sample_frac)
+    if sampled:
         df = df.sample(frac=sample_frac, random_state=MODEL_CFG["random_seed"])
         df = df.sort_values(["city_id", "timestamp"]).reset_index(drop=True)
         log.info("Sampled %.0f%% -> %d rows", sample_frac * 100, len(df))
+        if register:
+            log.info("Sampled run — logging to MLflow but NOT registering")
+    register = should_register(register, sample_frac)
 
     train, val, test = chrono_split(df)
     feats = feature_columns(df)
@@ -107,6 +133,13 @@ def run_training(
                 "sample_frac": sample_frac or 1.0,
             }
         )
+        # A tag, not just the param above, because this is a filter the
+        # comparison has to apply. A sampled run carries the SAME
+        # dataset_version as a full run -- it reads the same versioned
+        # file -- but it is scored on a fraction of the test split, so
+        # its MAE is not comparable with a full run's. Without this tag
+        # a sweep would silently enter the champion ranking.
+        mlflow.set_tag("sampled", str(sampled).lower())
         mlflow.log_dict(describe_splits(train, val, test), "split_summary.json")
         mlflow.log_dict({"feature_names": feats}, "feature_names.json")
 
