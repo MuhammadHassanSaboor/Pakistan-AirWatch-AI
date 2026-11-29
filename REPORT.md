@@ -345,8 +345,41 @@ the governance working as intended.
 *Scope note:* these are 36-city numbers, so they are not directly
 comparable with the 84-city 8.25 in the table above (the largest
 cities are the most polluted, so every model's MAE is higher there).
-Running `--model blend` on the DVC-versioned 84-city dataset is the
-like-for-like confirmation.
+
+**Outcome — the blend was not confirmed on the 84-city dataset.** The
+like-for-like run was started and deliberately stopped after 2.5 hours,
+with the team choosing to spend the remaining time on deliverables
+rather than compute. So the position is:
+
+* On identical 36-city data, under the same harness, the blend wins on
+  every metric and every horizon. That comparison is sound.
+* On the 84-city dataset the project actually deploys on, only XGBoost
+  has been measured.
+* **XGBoost therefore remains in Production**, because a model is not
+  promoted on evidence from a different dataset — which is the same
+  rule, applied to our own preferred result.
+
+The cancelled run is on the server as `mudassar-blend`, left visible
+rather than deleted.
+
+### 5.5 What each run records (§3.3)
+
+§3.3 lists six fields every run should carry. Checked against the
+Production run (`49cf5b28`) on the shared server:
+
+| §3.3 requirement | Recorded as | Value |
+|---|---|---|
+| Model type and algorithm | tag `model_family` | `xgboost` |
+| Training parameters and hyperparameters | MLflow params | 18 params |
+| **Dataset or DVC version** | tag `dataset_version` | `b3dce04aad6b7bb9d829a9ffd94edce2` |
+| Evaluation metrics and training duration | metrics | 13 metrics, `train_seconds=2181` |
+| Model artifacts, plots, relevant outputs | artifacts | `model`, `plots/`, `error_breakdown.json`, `split_summary.json`, `feature_names.json` |
+| Code version or Git commit | tag `git_commit` | `7b5b022` |
+
+The dataset field is the one most easily missed, and ours was broken
+for a while — `dataset_version` read `untracked` on every run because
+the lookup only understood `.dvc` sidecar files, which pipeline outputs
+never have. It now reads `dvc.lock`. See 6.2.
 
 ---
 
@@ -417,10 +450,18 @@ present a cross-cohort ranking. The stale runs are kept rather than
 deleted because the discrepancy is the clearest available demonstration
 of why the dataset needed versioning.
 
-**OPEN — run count.** The specification expects 50+ runs on the shared
-server; there are currently 7. The infrastructure is shared and
-documented in `Documents/TEAM_SETUP.md`; LightGBM (Mudassar) and the
-remaining baselines (Ifraz) are not yet run on the versioned dataset.
+**Correction — there is no required run count.** An earlier draft of
+this report, and our own `Documents/PROJECT_ROADMAP.md`, stated that the
+specification expects "50+ runs". It does not. §3.3 contains no number;
+it asks that each run record six specific fields, and that we *"compare
+multiple experiments and justify the selected model"*. The figure came
+from our own planning document and was repeated here as though it were
+the requirement. It is corrected rather than quietly dropped, because
+it changed what the team spent time on.
+
+Against the actual wording: **26 runs, 21 of them scored**, across six
+model families and three members, with the selection justified in 5.2
+and 5.4 — and every run carrying the six required fields (5.5).
 
 ### 6.3 Model registry and governance
 
@@ -594,7 +635,7 @@ do, and the two kinds remain diagnosable: case B moved the **weather**
 
 | | |
 |---|---|
-| Tests | **294 passing** (+1 skipped without a Postgres service) |
+| Tests | **298 passing** (+1 skipped without a Postgres service) |
 | Coverage | **71.3%** (gate: 70%) |
 | CI | `.github/workflows/ci.yml` |
 
@@ -668,27 +709,31 @@ Two cartographic decisions worth recording:
 | Criterion | Status |
 |---|---|
 | Model trains via a reproducible pipeline (`dvc repro`) | ✅ 5 stages, `dvc.lock` committed |
-| Data + code versions recoverable | ✅ verified by `scripts/demo_dvc_rollback.sh` |
-| Experiments in MLflow | ✅ shared DagsHub server (**OPEN:** 7 runs, 50+ expected) |
-| Tests run in GitHub Actions | ✅ 294 tests incl. a real Postgres integration test (CI service container), coverage ≥ 70% enforced |
-| A failing quality gate blocks deployment | ✅ `scripts/demo_quality_gate.sh` |
+| Data + code versions recoverable | ✅ byte-for-byte, captured in [`Documents/evidence/dvc_data_recovery.log`](Documents/evidence/dvc_data_recovery.log) |
+| Experiments in MLflow | ✅ shared DagsHub server — 26 runs, 21 scored, 6 model families, 3 members; §3.3 fields verified in 5.5 |
+| Tests run in GitHub Actions | ✅ 298 tests incl. a real Postgres integration test (CI service container), coverage ≥ 70% enforced |
+| A failing quality gate blocks deployment | ✅ 14 runs rejected by the gate, none registered — [`Documents/evidence/quality_gate_pass_and_fail.log`](Documents/evidence/quality_gate_pass_and_fail.log) |
 | Model served by Flask in Docker | ✅ |
 | Kubernetes deployment + scaling | ✅ minikube: 3 replicas, probes, pod-kill self-healing, scale 3→5→3 (6.6) |
 | Airflow + Kubeflow shown | ✅ `daily_retrain_dag` ran end to end (8/8 tasks, champion kept); KFP pipeline executed 8/8 tasks (6.4) |
 | ETL into a database | ✅ Postgres warehouse, 1,361,664 rows, idempotent upserts (6.4) |
-| Monitoring, alert, retraining trigger, promotion, rollback | ✅ (**OPEN:** drift threshold defect, 6.7) |
+| Monitoring, alert, retraining trigger, promotion, rollback | ✅ drift threshold fixed and verified on three cases — [`Documents/evidence/drift_control_vs_real.log`](Documents/evidence/drift_control_vs_real.log) |
 | **Deployed on a cloud host, serving a real prediction** | ❌ **OPEN** |
+| Architecture diagram and workflow diagram | ✅ [`architecture.png`](Documents/architecture.png) · [`workflow.png`](Documents/workflow.png) |
+| Merge-conflict handling documented, incl. `.dvc` files | ✅ [`MERGE_CONFLICTS.md`](Documents/MERGE_CONFLICTS.md) — a real `.dvc/config` conflict |
+| Final report and individual contribution statement | ✅ this file · [`CONTRIBUTIONS.md`](Documents/CONTRIBUTIONS.md) |
 | A stranger can follow the README and reproduce it | ✅ |
 
 ### Open items
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Public deployment. Intended target is **Oracle Cloud Always Free** as an approved equivalent to AWS — needs the teacher's written sign-off first (`SIMPLE_ROADMAP.md` step 17) | all three |
-| 2 | ~~LightGBM / RandomForest runs~~ Done on 36 cities as a residual LightGBM + XGBoost blend (5.4); repeat on the 84-city DVC dataset | Mudassar |
-| 3 | Baselines re-run on the versioned dataset | Ifraz |
-| 4 | ~~Fix `retrain_recommended` to threshold on PSI~~ **Done** (section 6.7), verified on a control, a seasonal shift and a simulated event | Ifraz |
-| 5 | Complete the backfill to all 134 cities (`dvc repro`) | Hassan |
+| 1 | **Cloud deployment.** §3.9 is explicit that *"local execution alone is insufficient"* and lists AWS services; a budget alert must be set **before** deploying. Oracle Cloud Always Free is our intended equivalent and needs the teacher's written sign-off first | all three |
+| 2 | **Screenshots of the running systems** — Airflow, Kubeflow, Kubernetes, Grafana alert, Feast. The code and the runs exist; the UI captures do not. See [`Documents/evidence/README.md`](Documents/evidence/README.md) | Mudassar, Ifraz |
+| 3 | ~~LightGBM / RandomForest runs~~ **Done** on 36 cities as a residual blend (5.4). The 84-city confirmation was started and deliberately cancelled (5.4) | Mudassar |
+| 4 | ~~Baselines re-run on the versioned dataset~~ **Done** — persistence, seasonal naive, rolling mean, ridge, decision tree, global mean, all on `b3dce04a` | Ifraz |
+| 5 | ~~Fix `retrain_recommended` to threshold on PSI~~ **Done** (6.7), verified on a control, a seasonal shift and a simulated event | Ifraz |
+| 6 | Complete the backfill to all 134 cities (`dvc repro`); 84 have history today | Hassan |
 
 ---
 

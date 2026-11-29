@@ -1,0 +1,29 @@
+# Evidence: the drift detector distinguishes a quiet window from a real shift
+# Specification 3.12. The control case is the important one: a detector that
+# always fires is an alarm with no information.
+# Captured: 2026-11-29 07:31 UTC  commit b943cce
+# ============================================================
+
+PSI threshold for 'significant drift' : 0.25
+
+A  CONTROL  two adjacent weeks
+   reference rows  12,096   current rows  12,096
+   psi_drift_share 0.125   PSI>0.25 in 1/8   retrain_recommended = False
+
+B  SEASONAL 90 days vs 14 days
+   reference rows 155,520   current rows  24,192
+   psi_drift_share 0.250   PSI>0.25 in 2/8   retrain_recommended = True
+
+C  SIMULATED smog event
+   psi_drift_share 0.750   PSI>0.25 in 6/8   retrain_recommended = True
+
+==============================================================
+case                                psi share  over 0.25  retrain
+A  CONTROL  two adjacent weeks          0.125          1    False
+B  SEASONAL 90 days vs 14 days          0.250          2     True
+C  SIMULATED smog event                 0.750          6     True
+==============================================================
+
+The control does NOT demand a retrain; both genuine shifts do.
+Before this fix the flag came from Evidently's significance count,
+which saturates at 100% on samples this size, so it was always True.

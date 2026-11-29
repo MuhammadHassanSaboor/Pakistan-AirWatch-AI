@@ -1,0 +1,51 @@
+# Evidence: DVC data-version recovery
+# Specification 3.2 — 'Demonstrate retrieving an earlier code version and its corresponding dataset.'
+# Captured: 2026-11-29 07:29 UTC  on branch main  commit b943cce
+# Command: ./scripts/demo_dvc_rollback.sh
+# ============================================================
+
+==============================================================
+ 1. What dvc.lock says this dataset should be
+==============================================================
+  target        : data/raw/airquality_hourly.parquet
+  dvc.lock md5  : c44c27395799c1bc4df9e44c0d3cef26
+
+==============================================================
+ 2. What is actually on disk
+==============================================================
+  on-disk md5   : c44c27395799c1bc4df9e44c0d3cef26
+  MATCH
+Data and pipelines are up to date.
+
+==============================================================
+ 3. Damaging the file on purpose
+==============================================================
+  truncated to half its size
+  on-disk md5   : cccaff9ce9760859e7fa7589c1462464
+  expected      : c44c27395799c1bc4df9e44c0d3cef26
+
+  dvc status now reports the change:
+ingest:
+	changed outs:
+		modified:           data\raw\airquality_hourly.parquet
+
+==============================================================
+ 4. Restoring it with dvc checkout
+==============================================================
+M       data\raw\airquality_hourly.parquet
+  on-disk md5   : c44c27395799c1bc4df9e44c0d3cef26
+  dvc.lock md5  : c44c27395799c1bc4df9e44c0d3cef26
+
+==============================================================
+ RECOVERED, byte for byte.
+
+ To recover the dataset as it was at an OLDER COMMIT, the same
+ two steps work on history:
+
+     git checkout <old-commit> -- dvc.lock
+     dvc checkout
+
+ Code and data move together, which is the whole point.
+==============================================================
+
+# exit code: 0

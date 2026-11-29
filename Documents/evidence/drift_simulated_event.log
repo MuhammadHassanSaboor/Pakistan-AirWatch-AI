@@ -1,0 +1,25 @@
+# Evidence: drift detection and the retraining trigger
+# Specification 3.12 — monitoring, drift detection, retraining strategy
+# Captured: 2026-11-29 07:30 UTC  commit b943cce
+# Command: python -m src.monitoring.drift --simulate
+# ============================================================
+
+INFO    Drift: PSI>0.25 in 6/8 features (75.0%), retrain=True
+
+Engine          : evidently
+Features checked: 8
+Drifted (PSI)   : 6
+PSI drift share : 75.0%
+Threshold       : 25%
+Evidently share : 75.0%  (reported, not used)
+Retrain needed  : True
+
+PSI by feature (>0.25 = significant):
+  temperature_2m            3.4551  <-- drifted
+  pm2_5                     2.3669  <-- drifted
+  pm10                      2.0473  <-- drifted
+  wind_speed_10m            1.5367  <-- drifted
+  boundary_layer_height     1.1962  <-- drifted
+  nitrogen_dioxide          1.1368  <-- drifted
+  ozone                     0.0000
+  relative_humidity_2m      0.0000

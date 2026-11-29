@@ -5,7 +5,7 @@ end-to-end MLOps system: versioned data, tracked experiments, a quality
 gate that can say *no*, a containerised API, and an interactive
 dashboard.
 
-![tests](https://img.shields.io/badge/tests-294%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-298%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-informational)
 ![status](https://img.shields.io/badge/status-academic%20prototype-orange)
@@ -16,6 +16,10 @@ dashboard.
 > carries a `source` label saying which it is.
 
 ---
+
+![architecture](Documents/architecture.png)
+
+*Full size: [architecture.png](Documents/architecture.png) · [workflow.png](Documents/workflow.png)*
 
 ## What it does
 
@@ -156,7 +160,7 @@ kubectl apply -k k8s-minikube
 ### `GET /health`
 ```json
 { "status": "healthy", "model_loaded": true,
-  "model_version": "xgboost-d8-lr0.05-n600",
+  "model_version": "1", "app_version": "0.1.0",
   "upstream_cache": { "age_seconds": 44.3, "stale": false } }
 ```
 Returns **503** when no model is loaded, with the reason — so a monitor
@@ -175,7 +179,7 @@ curl -X POST http://localhost:5000/predict \
 ```
 ```json
 {
-  "model_version": "xgboost-d8-lr0.05-n600",
+  "model_version": "1",
   "count": 2,
   "predictions": [{
     "city_id": "lahore", "horizon": 24,
@@ -260,7 +264,7 @@ feature_store/         Feast repo + materialisation demo
 pipelines/
   airflow/dags/        hourly_ingest · ml_orchestrator · retraining
   kubeflow/            pipeline_definition.py → compiled_pipeline.yaml
-tests/                 294 tests across 6 categories
+tests/                 298 tests across 6 categories
 k8s/                   deployment · service · hpa · pdb · networkpolicy
 monitoring/            prometheus.yml · alert_rules.yml · grafana dashboard
 frontend/              React dashboard
@@ -299,7 +303,7 @@ Names only — never commit values. Copy `.env.example` to `.env`.
 ## Testing
 
 ```bash
-pytest -q                                   # 294 tests, 71% coverage
+pytest -q                                   # 298 tests, 71% coverage
 pytest --cov=src --cov-report=term-missing
 ```
 
@@ -326,6 +330,10 @@ A leaking model scores brilliantly and forecasts nothing.
 | [PLANNING.md](Documents/PLANNING.md) | scope, decisions, ownership, status |
 | [WORKFLOW.md](Documents/WORKFLOW.md) | daily loop, data flow, model lifecycle, CI |
 | [DATA_FEASIBILITY.md](Documents/DATA_FEASIBILITY.md) | what the APIs actually return, with evidence |
+| [architecture.png](Documents/architecture.png) | system architecture diagram — components and how data moves |
+| [workflow.png](Documents/workflow.png) | automation workflow diagram — the nine steps of §6, with the manual approval gate marked |
+| [MERGE_CONFLICTS.md](Documents/MERGE_CONFLICTS.md) | how merge conflicts are handled, including a real `.dvc/config` conflict and its resolution |
+| [evidence/](Documents/evidence/) | captured output proving data recovery, the quality gate rejecting models, and drift detection |
 | [TEAM_SETUP.md](Documents/TEAM_SETUP.md) | **start here if you are Mudassar or Ifraz** — DagsHub token, `dvc pull`, training, troubleshooting |
 | [SIMPLE_ROADMAP.md](Documents/SIMPLE_ROADMAP.md) | plain-language step-by-step guide |
 | [PROJECT_ROADMAP.md](Documents/PROJECT_ROADMAP.md) | detailed reference roadmap |

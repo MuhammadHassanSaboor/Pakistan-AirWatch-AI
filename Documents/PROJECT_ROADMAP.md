@@ -127,7 +127,7 @@ The rubric, translated into "what must exist in your repo", sorted by marks. **B
 | 10 | Docker + Flask + BentoML | `Dockerfile.api`, `docker-compose.yml`, `src/serving/app.py`, `src/serving/bentoml_service.py` |
 | 10 | Documentation + demo + defense | `README.md`, `REPORT.md`, architecture diagram, all 3 can explain everything |
 | 9 | Git + DVC + DagsHub | commit history, PRs, `.dvc/config`, data version rollback demo |
-| 9 | MLflow tracking + registry | 50+ runs on shared DagsHub MLflow, registered model with Staging/Production stages |
+| 9 | MLflow tracking + registry | runs on shared DagsHub MLflow recording model type, params, **DVC data version**, metrics, duration, artifacts and git commit; multiple experiments compared and the choice justified; registered model with stages. **No run count is required — the "50+" below was our own target, not the specification's.** |
 | 6 | Feast feature store | `feature_store/feature_repo/`, materialize demo |
 | 6 | Modular ML code | `src/` with real modules — **no notebooks doing the actual work** |
 | 6 | Kubernetes | `k8s/*.yaml`, 3 replicas running, pod-kill demo |
@@ -1510,7 +1510,7 @@ for d in 4 6 8 10; do
   done
 done
 ```
-That's 12 runs from one loop. Do the same for LightGBM. You'll have 50+ runs on the shared server in an afternoon.
+That's 12 runs from one loop. Do the same for LightGBM. A sweep is useful evidence of hyperparameter tuning (§3.3 names it), but note the specification sets **no minimum number of runs** — "50+" was our own target.
 
 ### 7.4 Producing the comparison table
 
@@ -2958,7 +2958,7 @@ Two, both required. Draw in **draw.io** (free) or Mermaid:
 | 1 | 2 | Problem + architecture diagram | Hassan |
 | 2 | 2 | Repo tour, modular `src/`, commit history, PRs | Hassan |
 | 3 | 3 | **DVC time travel**: `git checkout <old> && dvc checkout` → old row count | Hassan |
-| 4 | 3 | **MLflow on DagsHub**: 50+ runs, filter by `member`, comparison table, registry stages | all three |
+| 4 | 3 | **MLflow on DagsHub**: runs filterable by `member`, comparison table, registry stages (no minimum count is required) | all three |
 | 5 | 2 | Feast: `feast apply` → `materialize` → online lookup | Hassan |
 | 6 | 2 | `dvc repro` + `dvc dag` | Mudassar |
 | 7 | 3 | Airflow: DAG graph, a successful run, a failed task with retries | Mudassar |
@@ -2997,7 +2997,7 @@ Two, both required. Draw in **draw.io** (free) or Mermaid:
 - [ ] `Documents/DATA_FEASIBILITY.md`
 
 ### Experiments
-- [ ] 50+ MLflow runs on the shared DagsHub server
+- [ ] MLflow runs on the shared DagsHub server, comparable by `member` (no minimum count — §3.3 sets none)
 - [ ] All runs tagged `member`, `git_commit`, `dataset_version`
 - [ ] `Documents/MODEL_COMPARISON.md` + justification
 - [ ] Model Registry with None → Staging → Production → Archived
