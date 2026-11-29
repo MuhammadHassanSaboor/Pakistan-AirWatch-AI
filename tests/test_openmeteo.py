@@ -11,7 +11,7 @@ logic wrong turns a slow job into a silently failing one.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from itertools import pairwise
 
 import pandas as pd
@@ -50,22 +50,86 @@ def test_minutely_limit_uses_the_default_backoff():
     assert wait == 65.0
 
 
-def test_hourly_limit_waits_for_the_next_hour():
-    """Retrying an hourly limit every 65s just burns the retry budget."""
+@pytest.fixture
+def frozen_clock(monkeypatch):
+    """Pin the clock the rate-limit maths reads.
+
+    These waits are derived from the wall clock, so asserting on them
+    without freezing it makes a test pass or fail depending on which
+    minute CI happens to start in. That is not hypothetical: the test
+    that used to live here asserted the hourly wait was always
+    `> 65.0`, which is false in the last 35 seconds of any hour. It
+    passed for weeks and then failed on a merge to main at 12:59:27
+    UTC with `assert 62.878582 > 65.0`.
+
+    The production behaviour was right and the assertion was wrong: if
+    the quota resets in 33 seconds, waiting 63 is correct and waiting
+    65 would be worse.
+    """
+
+    def _freeze(moment: datetime) -> None:
+        class _Frozen(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return moment.astimezone(tz) if tz else moment
+
+        monkeypatch.setattr(openmeteo, "datetime", _Frozen)
+
+    return _freeze
+
+
+@pytest.mark.parametrize(
+    ("minute", "second", "expected"),
+    [
+        (0, 0, 3600 + 30),  # a full hour to wait
+        (30, 0, 1800 + 30),  # half an hour
+        (59, 27, 33 + 30),  # the case that broke CI
+        (59, 59, 1 + 30),  # the very edge
+    ],
+)
+def test_hourly_limit_waits_until_the_quota_window_rolls_over(
+    frozen_clock, minute, second, expected
+):
+    frozen_clock(datetime(2026, 11, 29, 12, minute, second, tzinfo=UTC))
     wait = _rate_limit_wait("Hourly API request limit exceeded", 65.0)
-    now = datetime.now(UTC)
-    seconds_left = (
-        (now + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0) - now
-    ).total_seconds()
-    assert wait == pytest.approx(seconds_left + 30, abs=5)
-    assert wait > 65.0
+    assert wait == pytest.approx(expected, abs=0.001)
 
 
-def test_daily_limit_waits_much_longer_than_hourly():
+def test_hourly_wait_is_legitimately_short_near_the_top_of_the_hour(frozen_clock):
+    """Shorter than the default backoff, and that is correct.
+
+    Retrying an hourly limit every 65s burns the retry budget when the
+    window is an hour away. When the window is 30 seconds away, waiting
+    for it is both shorter *and* right.
+    """
+    frozen_clock(datetime(2026, 11, 29, 12, 59, 27, tzinfo=UTC))
+    wait = _rate_limit_wait("Hourly API request limit exceeded", 65.0)
+    assert 0 < wait < 65.0
+
+
+def test_hourly_wait_never_exceeds_an_hour_whenever_it_is_called(frozen_clock):
+    """Checked across the whole hour, not whenever the suite happens to run."""
+    for minute in range(0, 60, 7):
+        for second in (0, 29, 58):
+            frozen_clock(datetime(2026, 11, 29, 12, minute, second, tzinfo=UTC))
+            wait = _rate_limit_wait("Hourly API request limit exceeded", 65.0)
+            assert 30 < wait <= 3600 + 30, (minute, second, wait)
+
+
+def test_daily_limit_waits_much_longer_than_hourly(frozen_clock):
+    frozen_clock(datetime(2026, 11, 29, 12, 30, 0, tzinfo=UTC))
     hourly = _rate_limit_wait("Hourly API request limit exceeded", 65.0)
     daily = _rate_limit_wait("Daily API request limit exceeded", 65.0)
     assert daily > hourly
     assert daily <= 24 * 3600 + 120
+
+
+def test_daily_still_outlasts_hourly_in_the_last_minute_of_the_day(frozen_clock):
+    """Both windows roll over at midnight; the daily one must still win."""
+    frozen_clock(datetime(2026, 11, 29, 23, 59, 27, tzinfo=UTC))
+    hourly = _rate_limit_wait("Hourly API request limit exceeded", 65.0)
+    daily = _rate_limit_wait("Daily API request limit exceeded", 65.0)
+    assert daily > hourly
 
 
 # ──────────────────────────────────────────────────────────────
