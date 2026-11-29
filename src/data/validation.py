@@ -169,16 +169,60 @@ def check_quality(df: pd.DataFrame, target: str = "pm2_5") -> dict[str, Any]:
             {"violations": violations, "fraction": round(frac, 5)},
         )
 
-    # 5. Per-city coverage — every city should have a usable series.
-    if target in df.columns:
-        per_city = df.groupby("city_id")[target].apply(lambda s: s.notna().mean())
-        poor = per_city[per_city < 0.50]
+    # 5. Per-city coverage — measured against the dataset's own span.
+    #
+    #    This check used to be `s.notna().mean()`, the fraction of a
+    #    city's EXISTING rows that are non-null. That silently passes a
+    #    city whose rows simply stop: 12 cities (Lahore among them) held
+    #    8,664 perfectly non-null hours and ended in July 2023 while the
+    #    rest ran to November 2026 — and this check reported
+    #    "cities_below_50pct: 0". Perfect rows, a quarter of the
+    #    calendar, full marks.
+    #
+    #    Coverage is now actual hours over expected hours, so a series
+    #    that stops early fails no matter how clean the rows it has are.
+    #    Both checks need a usable time span. Malformed input reaches
+    #    here (the schema check reports that separately), so a frame
+    #    with no timestamps must not raise: NaT - NaT is NaT, and
+    #    NaT.total_seconds() throws.
+    stamps = df["timestamp"].dropna() if "timestamp" in df.columns else pd.Series([])
+    span_start = stamps.min() if len(stamps) else None
+    span_end = stamps.max() if len(stamps) else None
+    expected_hours = (
+        max(int((span_end - span_start).total_seconds() // 3600) + 1, 1)
+        if span_end is not None
+        else None
+    )
+
+    if target in df.columns and expected_hours is not None:
+        observed = df.groupby("city_id")[target].apply(lambda s: int(s.notna().sum()))
+        coverage = (observed / expected_hours).astype(float)
+        poor = coverage[coverage < 0.50]
         record(
             "per_city_coverage",
             poor.empty,
             {
+                "expected_hours": expected_hours,
                 "cities_below_50pct": int(len(poor)),
                 "worst": poor.nsmallest(5).round(3).to_dict(),
+            },
+        )
+
+    # 5b. Truncation — a city whose series stops long before the others.
+    #     Separate from coverage because a city can clear 50% and still
+    #     end a year early, which is exactly the failure that produced
+    #     a model never evaluated on its largest city.
+    if span_end is not None and "city_id" in df.columns:
+        last_seen = df.groupby("city_id")["timestamp"].max()
+        truncated = last_seen[last_seen < span_end - pd.Timedelta(days=30)]
+        record(
+            "per_city_series_reaches_end",
+            truncated.empty,
+            {
+                "dataset_ends": str(span_end),
+                "allowed_lag_days": 30,
+                "cities_truncated": int(len(truncated)),
+                "worst": {k: str(v) for k, v in truncated.nsmallest(5).items()},
             },
         )
 
