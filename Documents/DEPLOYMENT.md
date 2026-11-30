@@ -359,13 +359,23 @@ Now set **exactly two** rules:
 
 | Rule | Type | Source type | Source | Meaning |
 |---|---|---|---|---|
-| 1 | **SSH** | **My IP** | (fills automatically) | only you can log in |
+| 1 | **SSH** | **Custom** | your IPv4 address + `/32` | only you can log in |
 | 2 | **HTTP** | **Anywhere** | `0.0.0.0/0` | the public can see the site |
 
 Click **Add security group rule** to add the second one.
 
+For rule 1, get your address from **https://checkip.amazonaws.com**
+and type it in with `/32` on the end, like `137.59.228.14/32`.
+
+> **Ignore the My IP button**, tempting as it is. It copies whichever
+> address kind your *browser* used, which on most Pakistani networks
+> is IPv6 — something like `2400:adc5::/32`. `ssh` arrives over IPv4,
+> so the rule then blocks the only address you use, and you get a
+> timeout that looks identical to having no rule at all. Section 5.2
+> explains this; typing the IPv4 address by hand avoids it.
+
 > **Do not set SSH to Anywhere.** A server with SSH open to the whole
-> internet is attacked within minutes. If your home IP changes later
+> internet is attacked within minutes. When your home address changes
 > you can edit this rule in one click.
 
 ### 4.6 Storage
@@ -452,12 +462,35 @@ at all.
 1. Check what your address is **now**: open
    **https://checkip.amazonaws.com** in your browser
 2. Compare it with the number in the SSH rule. Different? That is it.
-3. **Edit inbound rules** → on the SSH row set Source type back to
-   **My IP** (it refills with the new address) → **Save rules**
+3. **Edit inbound rules** → on the SSH row, set Source type to
+   **Custom** and type your address followed by `/32`, for example
+   `137.59.228.14/32` → **Save rules**
 4. The change takes effect in a second or two. Try `ssh` again.
 
 > Each time you come back to the server after a few days, expect to
 > redo this one step. It is normal, not a mistake.
+
+**The "My IP" trap: addresses come in two kinds.**
+
+Do not use the **My IP** button in Pakistan. There are two kinds of
+internet address, and mixing them up produces a timeout that looks
+exactly like a missing rule:
+
+| Kind | Looks like | Used by |
+|---|---|---|
+| **IPv4** | `137.59.228.14` — four numbers | `ssh` from your laptop |
+| **IPv6** | `2400:adc5::` — letters and colons | often your browser |
+
+**My IP** fills in whichever kind *your browser* happened to use. On
+most Pakistani mobile and home networks the browser connects over
+IPv6, so the rule is saved as something like `2400:adc5::/32` — while
+`ssh` is still arriving over IPv4. The rule then protects the server
+from the only address you actually use.
+
+**If the source in your SSH row contains colons, that is your bug.**
+Replace it with the IPv4 address from `checkip.amazonaws.com` plus
+`/32`, typed in by hand as Custom. That page always reports IPv4,
+which is why this guide sends you there rather than to the button.
 
 **c. Are you looking at the right region, and the right address?**
 
@@ -546,8 +579,9 @@ Two honest caveats:
 - Opening SSH to `0.0.0.0/0` means the whole internet can *attempt*
   to log in. They cannot get in without your private key, and Ubuntu
   disables password logins by default, so this is survivable for six
-  weeks — but it is weaker than *My IP*, and you will see failed
-  login attempts in the logs. Narrow it back to **My IP** once you
+  weeks — but it is weaker than a single address, and you will see
+  failed login attempts in the logs. Narrow it back to your own
+  IPv4 address with `/32` once you
   are on a network that allows port 22.
 - The browser terminal cannot receive files. Part 7 copies the model
   and dataset with `scp`, which **does** need port 22 from your
@@ -908,7 +942,7 @@ docker compose -f docker-compose.prod.yml --profile monitoring down
 
 | What you see | What it means | Fix |
 |---|---|---|
-| SSH hangs forever | Your home IP changed | Security group → SSH source → **My IP** |
+| SSH hangs forever | Your address changed, or the rule holds an IPv6 address | Security group → SSH source → **Custom** → your IPv4 from checkip.amazonaws.com + `/32` (see 5.2) |
 | `Permission denied (publickey)` | Wrong key or wrong user | Use `ubuntu@`, and `chmod 400` the .pem |
 | Browser spins, never loads | Security group has no HTTP rule | Add inbound **HTTP / 0.0.0.0/0** |
 | Site worked, now dead after reboot | Containers did not restart | `docker compose -f docker-compose.prod.yml up -d` |
