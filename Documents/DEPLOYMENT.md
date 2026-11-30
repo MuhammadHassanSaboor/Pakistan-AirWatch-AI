@@ -691,10 +691,10 @@ cd Pakistan-AirWatch-AI
 mkdir -p models data/raw
 ```
 
-### 7.2 Copy the model and the data (on your LAPTOP)
+### 7.2 Copy the model (on your LAPTOP)
 
 Open a **new** Git Bash window — this runs on your laptop, not the
-server.
+server. Leave the server window alone.
 
 ```bash
 cd "c:/Users/hp/Dropbox/PC (2)/Desktop/One Drive Folder/OneDrive/Projects/Pakistan-AirWatch-AI"
@@ -702,26 +702,70 @@ cd "c:/Users/hp/Dropbox/PC (2)/Desktop/One Drive Folder/OneDrive/Projects/Pakist
 scp -i ~/.ssh/airwatch-key.pem -r \
     models/production \
     ubuntu@YOUR_IP:~/Pakistan-AirWatch-AI/models/
+```
 
+About 14 MB, under a minute.
+
+**Why copy instead of `dvc pull`:** `dvc pull` would need your DagsHub
+token stored on a public server. Copying the files keeps the server
+free of credentials entirely, which matters because this repository is
+public.
+
+### 7.3 Copy the fallback data — a slice, not the whole table
+
+Do **not** send `data/raw/airquality_hourly.parquet` as it stands. It
+is 89 MB, and on a home connection to a server on the far side of the
+world that transfer routinely dies part-way with `lost connection`.
+
+You do not need it in full. The API reads that file in exactly one
+place — `_load_historical(days=10)` in `src/serving/live_features.py`,
+the fallback the dashboard uses when the free Open-Meteo quota runs
+out — and it only ever looks at the **last ten days**. Sending the
+other 37,600 hours costs you the upload, and costs the server memory
+every time the fallback loads, because the whole file is read before
+it is filtered.
+
+So cut a slice first, **on your laptop**:
+
+```bash
+conda activate airwatch
+python -m scripts.make_deploy_slice --out /tmp/airquality_hourly.parquet
+```
+
+It prints the row count, the window and the size — about **2 MB** for
+45 days, all 108 cities, identical columns. Then send that:
+
+```bash
 scp -i ~/.ssh/airwatch-key.pem \
-    data/raw/airquality_hourly.parquet \
+    /tmp/airquality_hourly.parquet \
     ubuntu@YOUR_IP:~/Pakistan-AirWatch-AI/data/raw/
 ```
 
-That is about 103 MB and takes a few minutes.
+Seconds rather than minutes, and nothing to resume.
 
-**Why copy instead of `dvc pull`:** `dvc pull` would need your DagsHub
-password stored on a public server. Copying the two files keeps the
-server free of passwords entirely.
+> **Git Bash path warning.** Write laptop paths in the `/c/Users/...`
+> form, never `C:/Users/...`. `scp` reads anything before a colon as a
+> machine name, so `C:/Users/...` makes it try to contact a computer
+> called `C`.
 
-### 7.3 Check they arrived (on the server)
+The full dataset stays on your laptop and in DVC. Nothing is lost, and
+training is unaffected — the server never trains.
+
+### 7.4 Check they arrived (on the server)
 
 ```bash
-ls -la ~/Pakistan-AirWatch-AI/models/production/model.pkl
+ls -lh ~/Pakistan-AirWatch-AI/models/production/model.pkl
 ls -lh ~/Pakistan-AirWatch-AI/data/raw/airquality_hourly.parquet
 ```
 
-Both must exist. The parquet should be about **89M**.
+Both must exist: the model about **6.9M**, the data slice about
+**2.1M**.
+
+> **If a transfer dies part-way**, `scp` leaves a truncated file behind
+> rather than deleting it, and a truncated parquet fails at read time
+> with a confusing error rather than at copy time. Always check the
+> size here, and just re-run the `scp` if it looks wrong — it
+> overwrites.
 
 ---
 
