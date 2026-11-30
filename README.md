@@ -429,7 +429,7 @@ Stated plainly, because they affect how the numbers should be read.
 Open problems, named rather than left to be discovered.
 
 1. ~~**The drift detector's retrain flag is wired to the wrong
-   number.**~~ **Fixed by Ifraz.** `retrain_recommended` was set from
+   number.**~~ **Fixed.** `retrain_recommended` was set from
    `drift_share`, Evidently's count of statistically significant
    columns, which saturates at 100% at our sample sizes — it fired even
    on a control window of two adjacent weeks. It now thresholds on PSI,
@@ -441,8 +441,8 @@ Open problems, named rather than left to be discovered.
    | Seasonal shift (90 d vs 14 d) | 0.25 | yes |
    | Simulated smog event | 0.75 | yes |
 
-2. ~~**The model comparison is one family deep.**~~ **Addressed by
-   Mudassar.** A residual-target LightGBM + XGBoost blend now competes
+2. ~~**The model comparison is one family deep.**~~ **Addressed.**
+   A residual-target LightGBM + XGBoost blend now competes
    against the XGBoost model on the versioned dataset, and
    `src/models/select_model.py` ranks the candidates. RandomForest,
    HistGradientBoosting and the remaining baselines are still
@@ -454,11 +454,17 @@ Open problems, named rather than left to be discovered.
    different `dataset_cohort` on the MLflow server. They are kept
    rather than deleted because the discrepancy is the clearest
    available demonstration of why the dataset needed versioning at all.
-4. **Not deployed publicly yet.** The API is containerised with
-   Kubernetes manifests, an HPA and a NetworkPolicy, and runs locally;
-   no cloud resource exists. The intended target is Oracle Cloud Always
-   Free as an approved equivalent to AWS, which needs the teacher's
-   written sign-off first (`SIMPLE_ROADMAP.md`, step 17).
+4. **Public deployment.** The serving stack is
+   `docker-compose.prod.yml`: nginx serving the React build and
+   proxying the API on one origin, with the API itself unpublished
+   so port 80 is the only way in. It carries no credentials — the
+   serving path imports neither Postgres nor MLflow, and the model
+   is read from a mounted file. It targets a single AWS EC2
+   instance; the full runbook, including cost control, is
+   [`Documents/DEPLOYMENT.md`](Documents/DEPLOYMENT.md). The
+   Kubernetes manifests stay on local minikube on purpose: EKS
+   costs about $73/month for the control plane alone, which is not
+   a sensible use of a student budget.
 
 ---
 
@@ -475,10 +481,13 @@ Base map © OpenStreetMap contributors, © CARTO.
 
 ## Team
 
-| Member | Ownership |
-|---|---|
-| **Hassan** | data engineering, features, XGBoost, Flask API, React dashboard |
-| **Mudassar** | Airflow, Kubeflow, tests, CI/CD, DVC pipeline, registry, LightGBM |
-| **Ifraz** | Docker, Kubernetes, monitoring, drift detection, baselines |
+**Hassan · Mudassar · Ifraz**
 
-All three can explain every component.
+We built this together. Rather than splitting the system into
+three private areas, we worked across all of it — the data
+pipeline, feature engineering, the models, DVC, MLflow, Airflow,
+Kubeflow, Docker, Kubernetes, monitoring, drift detection, the
+API, the dashboard, CI and the deployment — reviewing each
+other's work through pull requests and fixing each other's bugs.
+
+Every one of us can explain and demonstrate every component.

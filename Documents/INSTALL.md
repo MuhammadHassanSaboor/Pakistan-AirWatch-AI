@@ -231,29 +231,30 @@ This is our **main data source** (12 years of hourly air quality + weather for a
 
 ---
 
-### 5. Oracle Cloud Always Free 🟡 (Hassan only) — where we deploy
+### 5. AWS 🟡 (Hassan only) — where we deploy
 
-This replaces AWS. **Free forever**, not a trial.
+- Go to **https://aws.amazon.com/** and sign up
+- ⚠️ It asks for a **credit/debit card** for identity verification
+- The account comes with **$100 of credits**
 
-- Go to **https://signup.cloud.oracle.com/**
-- Sign up
-- ⚠️ It will ask for a **credit/debit card** — this is only for identity verification. **It never charges you** as long as you stay on "Always Free" resources.
-- Choose a **home region near Pakistan** (e.g. Mumbai or Singapore) — you cannot change this later
-- Wait for the account to be ready (can take 10–30 minutes)
+**What we run on it:** one `t4g.small` EC2 instance (2 vCPU, 2 GB RAM,
+Arm) with 30 GB of storage, costing roughly **$18/month**, so the
+credits cover about five months.
 
-**What we get free forever:**
-- A real Linux server (up to 4 CPU cores + 24 GB RAM, ARM)
-- 200 GB storage
-- Object storage (like AWS S3)
-- Logging & monitoring (like AWS CloudWatch)
+> ⚠️ **Rule:** never create a **NAT Gateway** (~$32/mo), a **Load
+> Balancer** (~$16/mo) or an **EKS cluster** (~$73/mo). None of them is
+> needed, and each one alone would eat the credits. Set up the billing
+> budget in [`DEPLOYMENT.md`](DEPLOYMENT.md) Part 1 **before** creating
+> anything.
 
-> ⚠️ **Rule:** only create resources that say **"Always Free eligible"**. If it doesn't have that label, don't create it.
+The full click-by-click deployment guide is
+[`Documents/DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ---
 
 ### 6. Hugging Face 🟡 (Hassan only) — our backup deployment
 
-Use this if Oracle Cloud gives any trouble. **No credit card at all.**
+Use this if AWS gives any trouble. **No credit card at all.**
 
 - Go to **https://huggingface.co/join**
 - Sign up with email or GitHub
@@ -293,7 +294,7 @@ We will mostly run Grafana ourselves in Docker (free). This is only a backup.
 | 2 | **DagsHub** ⭐ | dagshub.com/user/sign_up | ❌ No | All 3 |
 | 3 | OpenAQ | explore.openaq.org/register | ❌ No | All 3 |
 | 4 | Open-Meteo | — **no account at all** — | ❌ No | — |
-| 5 | Oracle Cloud | signup.cloud.oracle.com | ⚠️ Card for ID only, never charged | 🟡 Hassan |
+| 5 | AWS | aws.amazon.com | ⚠️ Card for ID; $100 credits | 🟡 Hassan |
 | 6 | Hugging Face | huggingface.co/join | ❌ No | 🟡 Hassan |
 | 7 | Grafana Cloud | grafana.com (optional) | ❌ No | 🟡 Hassan |
 
@@ -373,7 +374,7 @@ If you see **"All good!"** — you're ready. ✅
 | Docker won't start | Turn on virtualization in BIOS, and enable WSL2 in Windows Features. |
 | `pip install` fails on xgboost | Install Microsoft C++ Build Tools: https://visualstudio.microsoft.com/visual-cpp-build-tools/ |
 | `(.venv)` is missing from my terminal | Run `.venv\Scripts\activate` again — you must do this in every new terminal. |
-| Oracle Cloud rejects my card | Try a different card, or just use Hugging Face Spaces instead (no card needed). |
+| AWS rejects my card | Try a different card, or use Hugging Face Spaces instead (no card needed). |
 
 ---
 

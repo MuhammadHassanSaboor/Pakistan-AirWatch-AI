@@ -825,3 +825,71 @@ def test_is_sampled_boundaries():
     assert is_sampled(1.0) is False  # the whole table is not a sample
     assert is_sampled(0.0) is False  # nonsense value, not a sample
     assert is_sampled(0.5) is True
+
+
+# ──────────────────────────────────────────────────────────────
+# Break-glass override
+# ──────────────────────────────────────────────────────────────
+def test_override_without_a_reason_is_still_refused(monkeypatch):
+    """The override must not be reachable by accident.
+
+    A rejected candidate stays rejected unless somebody states why it
+    should go out anyway. Without that, this would just be a flag that
+    turns the gate off.
+    """
+    client = _Client(
+        [_Version(9, "Staging", "marginal")],
+        {"marginal": {"test_mae": 9.66, "improvement_pct": 42.0}},
+    )
+    _install_client(monkeypatch, client)
+    monkeypatch.setattr(registry, "production_metrics", lambda: {"test_mae": 9.77})
+
+    with pytest.raises(RuntimeError, match="REJECTED"):
+        registry.promote_to_production(9, approved_by="hassan")
+    assert client.transitions == []
+
+
+def test_override_with_a_reason_promotes_and_records_the_objection(monkeypatch):
+    """A deployment made over the gate's head must stay legible.
+
+    The point is not that the override works -- it is that the model
+    version afterwards carries the disagreement: that the gate failed,
+    what it objected to, and the stated reason for going ahead. Someone
+    looking at what is deployed should not see a clean promotion.
+    """
+    client = _Client(
+        [_Version(9, "Staging", "marginal")],
+        {"marginal": {"test_mae": 9.66, "improvement_pct": 42.0}},
+    )
+    _install_client(monkeypatch, client)
+    monkeypatch.setattr(registry, "production_metrics", lambda: {"test_mae": 9.77})
+
+    reason = "trained on 108 cities; the gate cannot see the 26 unseen ones"
+    assert registry.promote_to_production(9, "hassan", reason) == 9
+
+    _name, version, stage, _kwargs = client.transitions[0]
+    assert version == "9"
+    assert stage == "Production"
+
+    tags = {key: value for _v, key, value in client.tags}
+    assert tags["approved_by"] == "hassan"
+    assert tags["gate_passed"] == "false"
+    assert tags["gate_overridden"] == "true"
+    assert tags["override_reason"] == reason
+    assert "needs" in tags["gate_objections"]
+
+
+def test_a_passing_model_is_not_marked_as_overridden(monkeypatch):
+    """The override tags must not appear on an ordinary promotion."""
+    client = _Client(
+        [_Version(10, "Staging", "good")],
+        {"good": {"test_mae": 8.0, "improvement_pct": 42.0}},
+    )
+    _install_client(monkeypatch, client)
+    monkeypatch.setattr(registry, "production_metrics", dict)
+
+    registry.promote_to_production(10, approved_by="hassan")
+    tags = {key: value for _v, key, value in client.tags}
+    assert tags["gate_passed"] == "true"
+    assert "gate_overridden" not in tags
+    assert "override_reason" not in tags

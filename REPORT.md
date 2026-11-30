@@ -305,19 +305,45 @@ The deployed model scores **9.77** on this data, not the 8.25 printed
 on its own run. The gap between those two numbers is the dataset, not
 the model, and it settles the question: nothing regressed.
 
-**The promotion was nevertheless refused.** v2 is better on every
-metric, but by **+1.1%**, and `promote_to_production` requires **+2%**
-over the incumbent before it will replace a deployed model. The gate
-rejected the candidate and v1 stays in Production.
+**The gate refused the promotion, and was overridden on the record.**
+v2 is better on every metric, but by **+1.1%**, and
+`promote_to_production` requires **+2%** over the incumbent before it
+will replace a deployed model. The gate therefore rejected it.
 
-This is worth stating plainly because it is our own preferred result
-being turned down. The first rejection the gate produced was in fact
-wrong-headed — it compared 9.66 against 8.25, two numbers from
-different datasets, which is the very error documented in 6.2. Fixing
-that comparison did not rescue the candidate; it produced a smaller,
-honest gain that still fails the bar. A 1.1% improvement does not
-justify replacing a model that is serving, and the threshold exists so
-that judgement is made before the result is known rather than after.
+The first rejection it produced was in fact wrong-headed — it compared
+9.66 against 8.25, two numbers from different datasets, which is the
+very error documented in 6.2. Fixing that comparison did not rescue
+the candidate: it produced a smaller, honest gain that still fails the
+bar.
+
+The candidate was nevertheless promoted, because the gate measures the
+one thing this decision did not turn on. It compares test MAE, and the
+test set contains only cities that appear in training. **The 26 cities
+with no history are not in it at all**, so the gate is blind to the
+difference that mattered: v1 had never seen 50 of the 134 cities it
+serves, and v2 has never seen 26. For a system that forecasts every
+city in the country, training coverage is the point, and no number in
+the test set reports on it.
+
+So this is a deliberate decision taken against the rule, not a gap in
+it, and `promote_to_production` now records exactly that. Promotion
+over the gate's objection requires `--override-reason`; without one it
+still refuses outright. The reason, the approver, the timestamp and
+the gate's own objection are written onto the model version as tags
+(`gate_overridden`, `override_reason`, `gate_objections`), so anyone
+inspecting what is deployed sees the disagreement rather than a clean
+promotion that never happened.
+
+| | |
+|---|---|
+| In Production | `pm25-forecaster` **v2** |
+| Gate verdict | **fail** (+1.1%, needs +2%) |
+| Overridden by | hassan, with reason recorded |
+| Served by the API | 134 cities, `model_version: 2` |
+
+The honest summary is that the threshold did its job — it forced the
+gain to be measured properly and then argued for explicitly, instead
+of a new model shipping because it was new.
 
 ### 5.1 Error grows with horizon
 
@@ -813,7 +839,7 @@ Two cartographic decisions worth recording:
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | **Cloud deployment.** §3.9 is explicit that *"local execution alone is insufficient"* and lists AWS services; a budget alert must be set **before** deploying. Oracle Cloud Always Free is our intended equivalent and needs the teacher's written sign-off first | all three |
+| 1 | **Cloud deployment.** §3.9 is explicit that *"local execution alone is insufficient"*. Target is **AWS EC2** (one `t4g.small`, Arm, ~$18/month against $100 of account credits). The serving stack is `docker-compose.prod.yml` and the runbook, including the cost-control plan, is [`Documents/DEPLOYMENT.md`](Documents/DEPLOYMENT.md); what remains is creating the instance and running it | all three |
 | 2 | **Screenshots of the running systems** — Airflow, Kubeflow, Kubernetes, Grafana alert, Feast. The code and the runs exist; the UI captures do not. See [`Documents/evidence/README.md`](Documents/evidence/README.md) | Mudassar, Ifraz |
 | 3 | ~~LightGBM / RandomForest runs~~ **Done** on 36 cities as a residual blend (5.4). The full-dataset confirmation was started and deliberately cancelled (5.4) | Mudassar |
 | 4 | Baselines on the current dataset — **persistence, seasonal naive and rolling mean done** on `be78c9d1` (5.2). Ridge, decision tree and global mean do not fit in 16 GB at this scale and remain on the older `b3dce04a` | Ifraz |
