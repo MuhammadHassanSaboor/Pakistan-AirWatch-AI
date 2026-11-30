@@ -824,7 +824,7 @@ http://YOUR_IP/
 
 The dashboard should appear. **The map takes up to a minute to fill
 on the very first visit** — the API is fetching live weather for all
-134 cities before it can forecast. That is normal once, not every
+108 cities before it can forecast. That is normal once, not every
 time.
 
 **Your project is now live on the internet.** Send that link to your
