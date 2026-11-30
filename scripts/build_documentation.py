@@ -851,13 +851,9 @@ curl localhost:5000/health</code></pre>
 <p>And to deploy it as we did, follow
 <code>Documents/DEPLOYMENT.md</code> start to finish.</p>
 
-<table class="grid">
-<tr><th>Resource</th><th>Link</th></tr>
-<tr><td>Live application</td><td><a href="{LIVE}">{LIVE}</a></td></tr>
-<tr><td>Source repository</td><td><a href="{REPO}">{REPO}</a></td></tr>
-<tr><td>Experiment tracking (MLflow)</td><td><a href="{MLFLOW}">{MLFLOW}</a></td></tr>
-<tr><td>Data versioning (DVC remote)</td><td><a href="{DAGSHUB}">{DAGSHUB}</a></td></tr>
-</table>
+<p class="links">Every link for this project &mdash; the live
+application, the repository, the experiment server and the DVC remote
+&mdash; is on the title page.</p>
 """,
     )
 )
@@ -914,65 +910,86 @@ HTML = f"""<!doctype html>
 
   /* ── cover ───────────────────────────────────────────── */
   .cover {{
-    height: 297mm; padding: 26mm 20mm 18mm 20mm;
-    background: linear-gradient(160deg, #0d1b2a 0%, #1b3a5c 55%, #2c5f87 100%);
-    color: #fff; page-break-after: always; position: relative;
+    height: 297mm; padding: 30mm 24mm 20mm 24mm;
+    background: #fff; color: #1b1f24;
+    page-break-after: always; position: relative;
+    border-top: 4pt solid #0d1b2a;
+  }}
+  .cover .tag {{
+    font-size: 8pt; letter-spacing: 2.4px; text-transform: uppercase;
+    color: #6b7a8c; margin-bottom: 20px;
   }}
   .cover h1 {{
-    font-size: 34pt; line-height: 1.1; margin: 0 0 6px 0;
-    font-weight: 700; letter-spacing: -0.4px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 33pt; line-height: 1.12; margin: 0 0 14px 0;
+    font-weight: 400; color: #0d1b2a; letter-spacing: -0.2px;
   }}
-  .cover .sub {{ font-size: 13pt; opacity: .92; margin-bottom: 26px; }}
-  .cover .tag {{
-    display: inline-block; font-size: 8.5pt; letter-spacing: 1.6px;
-    text-transform: uppercase; opacity: .75; margin-bottom: 14px;
+  .cover .sub {{
+    font-size: 12pt; line-height: 1.5; color: #44515f;
+    max-width: 118mm; margin-bottom: 26px;
   }}
-  .cover .live {{
-    display: block; background: rgba(255,255,255,.12);
-    border: 1px solid rgba(255,255,255,.3); border-radius: 8px;
-    padding: 14px 18px; margin: 0 0 20px 0;
+  .cover hr {{
+    border: none; border-top: 1px solid #d5dbe2; margin: 0 0 24px 0;
   }}
-  .cover .live a {{ color: #8fd4ff; font-size: 14pt; font-weight: 600; }}
-  .cover .live .lbl {{
-    font-size: 8.5pt; letter-spacing: 1.4px; text-transform: uppercase;
-    opacity: .7; display: block; margin-bottom: 3px;
+
+  .block {{ margin-bottom: 24px; }}
+  .block h3 {{
+    font-size: 7.8pt; letter-spacing: 2px; text-transform: uppercase;
+    color: #6b7a8c; margin: 0 0 9px 0; font-weight: 600;
   }}
-  .members {{
-    background: rgba(255,255,255,.1); border-radius: 8px;
-    padding: 14px 18px; margin-bottom: 18px;
+  .block table {{
+    width: 100%; border-collapse: collapse; margin: 0; font-size: 10pt;
   }}
-  .members table {{ width: 100%; border: none; margin: 0; font-size: 10.5pt; }}
-  .members td {{ border: none; padding: 4px 0; color: #fff; }}
-  .members td.roll {{ text-align: right; opacity: .8; font-family: Consolas, monospace; }}
-  .members h3 {{
-    margin: 0 0 8px 0; font-size: 8.5pt; letter-spacing: 1.4px;
-    text-transform: uppercase; opacity: .7; color: #fff; border: none; padding: 0;
+  .block td {{
+    border: none; border-bottom: 1px solid #edf0f3;
+    padding: 7px 0; vertical-align: baseline;
   }}
+  .block tr:last-child td {{ border-bottom: none; }}
+  .block td.k {{
+    width: 42mm; color: #6b7a8c; font-size: 9pt;
+  }}
+  .block td.roll {{
+    width: 28mm; text-align: right; color: #44515f;
+    font-family: Consolas, monospace; font-size: 9.4pt;
+  }}
+  .block td a {{ word-break: break-all; font-size: 9.4pt; }}
+  .block td.name {{ font-weight: 600; }}
+
+  .primary td {{ border-bottom: none; padding: 0; }}
+  .primary {{
+    border: 1px solid #c8d4e0; border-left: 4px solid #0d1b2a;
+    border-radius: 3px; padding: 13px 16px; margin-bottom: 24px;
+  }}
+  .primary .lbl {{
+    font-size: 7.8pt; letter-spacing: 2px; text-transform: uppercase;
+    color: #6b7a8c; display: block; margin-bottom: 4px;
+  }}
+  .primary a {{ font-size: 13pt; font-weight: 600; }}
+
   .stats {{
-    display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 22px 0;
+    display: flex; border-top: 1px solid #d5dbe2;
+    border-bottom: 1px solid #d5dbe2; margin-bottom: 24px;
   }}
   .stats div {{
-    flex: 1 1 28%; background: rgba(255,255,255,.1);
-    border-radius: 8px; padding: 12px 14px;
+    flex: 1; padding: 11px 6px 11px 0;
   }}
-  .stats .v {{ font-size: 17pt; font-weight: 700; display: block; }}
+  .stats .v {{
+    font-size: 14pt; font-weight: 700; display: block; color: #0d1b2a;
+    font-family: Georgia, serif;
+  }}
   .stats .k {{
-    font-size: 7.8pt; letter-spacing: 1.1px; text-transform: uppercase;
-    opacity: .72;
+    font-size: 6.9pt; letter-spacing: 0.9px; text-transform: uppercase;
+    color: #6b7a8c;
   }}
-  .coverlinks {{ font-size: 9pt; }}
-  .coverlinks div {{ margin-bottom: 5px; }}
-  .coverlinks a {{ color: #a8dcff; word-break: break-all; }}
-  .coverlinks .k {{
-    display: inline-block; min-width: 118px; opacity: .7;
-  }}
+
   .note {{
-    position: absolute; left: 20mm; right: 20mm; bottom: 18mm;
-    background: rgba(255,255,255,.95); color: #1b1f24;
-    border-left: 4px solid #f0a500; border-radius: 6px;
-    padding: 12px 16px; font-size: 8.8pt; line-height: 1.5;
+    position: absolute; left: 24mm; right: 24mm; bottom: 20mm;
+    background: #f7f9fb; border: 1px solid #e3e8ee;
+    border-left: 3px solid #6b7a8c; border-radius: 3px;
+    padding: 12px 16px; font-size: 8.6pt; line-height: 1.55;
+    color: #44515f;
   }}
-  .note b {{ color: #8a5a00; }}
+  .note b {{ color: #1b1f24; }}
 
   /* ── contents ────────────────────────────────────────── */
   .contents {{ page-break-after: always; }}
@@ -1044,39 +1061,50 @@ HTML = f"""<!doctype html>
 <body>
 
 <div class="cover">
-  <div class="tag">Project Documentation &middot; MLOps</div>
-  <h1>Pakistan<br>AirWatch AI</h1>
-  <div class="sub">Hourly PM2.5 forecasting for Pakistani cities,<br>
-  built as an end-to-end MLOps system.</div>
+  <div class="tag">Project Documentation</div>
+  <h1>Pakistan AirWatch AI</h1>
+  <div class="sub">Hourly PM2.5 forecasting for Pakistani cities,
+  built as an end-to-end MLOps system &mdash; from versioned data and
+  tracked experiments through a quality gate, a containerised API and
+  an interactive dashboard, to a public cloud deployment.</div>
+  <hr>
 
-  <div class="live">
+  <div class="primary">
     <span class="lbl">Live application</span>
     <a href="{LIVE}">{LIVE}</a>
   </div>
 
-  <div class="members">
-    <h3>Team</h3>
+  <div class="block">
+    <h3>Submitted by</h3>
     <table>
-      <tr><td>Muhammad Hassan Saboor</td><td class="roll">25L-8014</td></tr>
-      <tr><td>Mudassar Zulfiqar</td><td class="roll">24L-8000</td></tr>
-      <tr><td>Ifraz Shoaib</td><td class="roll">24L-8011</td></tr>
+      <tr><td class="name">Muhammad Hassan Saboor</td><td class="roll">25L-8014</td></tr>
+      <tr><td class="name">Mudassar Zulfiqar</td><td class="roll">24L-8000</td></tr>
+      <tr><td class="name">Ifraz Shoaib</td><td class="roll">24L-8011</td></tr>
+    </table>
+  </div>
+
+  <div class="block">
+    <h3>Project resources</h3>
+    <table>
+      <tr><td class="k">Source repository</td>
+          <td><a href="{REPO}">{REPO}</a></td></tr>
+      <tr><td class="k">Experiment tracking</td>
+          <td><a href="{MLFLOW}">{MLFLOW}</a></td></tr>
+      <tr><td class="k">Data &amp; model versioning</td>
+          <td><a href="{DAGSHUB}">{DAGSHUB}</a></td></tr>
+      <tr><td class="k">Deployment runbook</td>
+          <td>Documents/DEPLOYMENT.md</td></tr>
+      <tr><td class="k">Compiled</td><td>{today}</td></tr>
     </table>
   </div>
 
   <div class="stats">
-    <div><span class="v">134</span><span class="k">cities served</span></div>
-    <div><span class="v">4.09 M</span><span class="k">rows collected</span></div>
+    <div><span class="v">134</span><span class="k">cities</span></div>
+    <div><span class="v">4.09 M</span><span class="k">rows</span></div>
     <div><span class="v">100</span><span class="k">features</span></div>
-    <div><span class="v">9.66</span><span class="k">test MAE &micro;g/m&sup3;</span></div>
-    <div><span class="v">+42%</span><span class="k">over baseline</span></div>
-    <div><span class="v">314</span><span class="k">tests passing</span></div>
-  </div>
-
-  <div class="coverlinks">
-    <div><span class="k">Repository</span><a href="{REPO}">{REPO}</a></div>
-    <div><span class="k">Experiments</span><a href="{MLFLOW}">{MLFLOW}</a></div>
-    <div><span class="k">Data &amp; models</span><a href="{DAGSHUB}">{DAGSHUB}</a></div>
-    <div><span class="k">Compiled</span>{today}</div>
+    <div><span class="v">9.66</span><span class="k">test MAE</span></div>
+    <div><span class="v">+42%</span><span class="k">vs baseline</span></div>
+    <div><span class="v">314</span><span class="k">tests</span></div>
   </div>
 
   <div class="note">
