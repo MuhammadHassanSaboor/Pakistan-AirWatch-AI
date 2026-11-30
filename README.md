@@ -7,13 +7,19 @@ dashboard.
 
 ### ▶ Live: http://54.253.19.131/
 
+[![live dashboard](screenshots/00-dashboard/live_dashboard.png)](http://54.253.19.131/)
+
 Running on a single AWS EC2 instance in Sydney, serving the model the
 quality gate approved. Plain HTTP, no certificate — the browser will
 say *Not secure*, which is expected for an instance addressed by IP.
 The first request after an idle period takes up to a minute while the
 API fetches live weather for every city.
 
-![tests](https://img.shields.io/badge/tests-315%20passing-brightgreen)
+📄 **[Full project documentation (PDF, 30 pages)](Documents/Pakistan-AirWatch-AI-Project-Documentation.pdf)**
+— every system, every figure, every number, with the links live.
+Rebuild it with `python -m scripts.build_documentation`.
+
+![tests](https://img.shields.io/badge/tests-314%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-informational)
 ![status](https://img.shields.io/badge/status-academic%20prototype-orange)
