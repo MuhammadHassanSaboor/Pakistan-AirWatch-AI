@@ -231,4 +231,4 @@ be able to explain any part of this.
 | 1 | LightGBM run on the pulled dataset | Mudassar |
 | 2 | Baselines re-run on the pulled dataset (the existing ones predate DVC) | Ifraz |
 | 3 | **Known bug:** `run_drift_check` thresholds `retrain_recommended` on `drift_share`, which is Evidently's count of statistically significant columns. At our sample sizes that count saturates at 100%, so the flag is always `True` — even for a control window. It should threshold on PSI instead. Demonstrated with numbers in `notebooks/03_drift_and_monitoring.ipynb`, section 3.2. | Ifraz |
-| 4 | Deploy the API publicly, and get the teacher's written approval for Oracle Always Free in place of AWS before building it (`SIMPLE_ROADMAP.md` step 17) | all three |
+| 4 | Deploy the API publicly on AWS EC2 — follow [`DEPLOYMENT.md`](DEPLOYMENT.md), and set the billing budget up first | all three |

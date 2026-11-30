@@ -6,7 +6,7 @@
 # plus about 2 MB of static files.
 #
 # Both base images publish linux/arm64, so this builds unchanged on
-# Oracle's Ampere A1 shape as well as on x86.
+# AWS Graviton (t4g) instances as well as on x86.
 # ═══════════════════════════════════════════════════════════════
 
 # ── stage 1: build ────────────────────────────────────────────

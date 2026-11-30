@@ -16,7 +16,7 @@
 |---|---|
 | Backend: Laravel or Flask? | **Flask.** The teacher's PDF requires Flask by name. Laravel gives us 0 marks and doubles the work. |
 | Frontend? | **React + Leaflet** (map library). Free. |
-| Where do we deploy if not AWS? | **Oracle Cloud Always Free** (recommended) or **Hugging Face Spaces**. Both 100% free. See Step 17. |
+| Where do we deploy? | **AWS EC2**, using the $100 of account credits (~$18/month). **Hugging Face Spaces** is the no-card backup. See Step 17. |
 | Do we really get 10–15 years of data? | Yes — about **12 years** (2013 to today) free from Open-Meteo. |
 | Where do we compare models for free? | **DagsHub** gives us a free MLflow server we all share. |
 
@@ -62,7 +62,7 @@ docker --version
 | GitHub | all 3 | store code |
 | DagsHub | all 3 | free MLflow server + free data storage |
 | OpenAQ API key | Hassan | real sensor data |
-| Oracle Cloud Free | Hassan | free deployment (needs a card for ID check, but never charges) |
+| AWS | Hassan | deployment on EC2, paid from the $100 of account credits |
 
 Open-Meteo needs **no account and no key**. That is our main data source.
 
@@ -495,39 +495,42 @@ curl localhost:5000/health
 
 ---
 
-## STEP 17 — Deploy for FREE (no AWS needed)
+## STEP 17 — Deploy on AWS
 
-The teacher allows "AWS **or an approved equivalent architecture**." Here are the 100% free options. **Ask the teacher to approve your choice first.**
+We deploy on **AWS EC2**, which is what the brief asks for. The
+account has **$100 of credits** and the deployment costs about
+**$18/month**, so the credits cover roughly five months.
 
-### Option A — Oracle Cloud Always Free ⭐ Recommended
+| What we need | AWS service we use |
+|---|---|
+| Server | **EC2** — one `t4g.small` (2 vCPU, 2 GB, Arm) |
+| Disk | **EBS** — 30 GB gp3 |
+| Firewall | **Security Group** — port 80 public, port 22 from our IP only |
+| Network | the **default VPC** (never a custom one — that leads to a NAT Gateway at ~$32/mo) |
+| Cost control | **AWS Budgets** + billing alerts, set up *before* anything is created |
 
-Truly free forever (not a 12-month trial). You get a real Linux server.
+The whole thing runs as two containers from
+`docker-compose.prod.yml`: nginx serving the React build, and the
+Flask API behind it. The API is not published to the host, so port 80
+is the only way in, and the server holds no passwords at all.
 
-| What we need | AWS name | Oracle free equivalent |
-|---|---|---|
-| Server | EC2 | **Compute VM** (up to 4 ARM cores + 24 GB RAM, free forever) |
-| File storage | S3 | **Object Storage** (20 GB free) |
-| Logs/monitoring | CloudWatch | **OCI Logging + Monitoring** (free) |
-| Container registry | ECR | **OCI Container Registry** (free) |
-| Permissions | IAM | **OCI IAM** (free) |
+⚠️ **Do not create**: a NAT Gateway (~$32/mo), a Load Balancer
+(~$16/mo), or an EKS cluster (~$73/mo just to exist). None is needed.
+Our Kubernetes manifests are for the local minikube demonstration.
 
-This maps 1-to-1 onto the AWS architecture in the requirements, which is exactly what "equivalent architecture" means. It needs a card for identity verification but **never charges** on the Always Free tier.
+👉 **The full click-by-click guide, including the credit-management
+plan, is [`DEPLOYMENT.md`](DEPLOYMENT.md).** Follow that, not this
+summary.
 
-Steps:
-1. Create an Always Free ARM VM with Ubuntu
-2. Install Docker
-3. Open ports 80 and 22 in the security list (SSH from your IP only)
-4. `docker compose up -d`
-5. Note down the public IP → that's your live endpoint
+### Backup — Hugging Face Spaces (no card at all)
 
-### Option B — Hugging Face Spaces (easiest, no card at all)
-
-Free Docker hosting, no credit card, always on.
+If AWS becomes a problem, Spaces gives free Docker hosting with no
+credit card:
 1. Create a Space → choose **Docker** → free CPU tier
-2. Push your Dockerfile + code
+2. Push the Dockerfile + code
 3. You get a public URL like `https://hassan-airwatch.hf.space`
 
-Great backup. Less "cloud architecture" to show, so use Oracle if you can.
+Less cloud architecture to show, so use AWS if you can.
 
 ### Option C — Render / Railway / Fly.io free tiers
 
@@ -881,7 +884,7 @@ Setup → GitHub → DVC/DagsHub → check data exists
    ════════ now the whole thing works end-to-end ════════
    → scale to 130 cities + 12 years → real models → the 3-way comparison
    → Feast → dvc.yaml → Airflow → Kubeflow → Kubernetes
-   → deploy to Oracle Cloud → React map → Grafana → Evidently
+   → deploy to AWS EC2 → React map → Grafana → Evidently
    → retraining + rollback → BentoML → report + diagrams → rehearse
 ```
 
@@ -896,7 +899,7 @@ Setup → GitHub → DVC/DagsHub → check data exists
 5. **Different MLflow experiment names.** Our comparison silently becomes impossible. Use `pm25-forecasting` for all 3.
 6. **Pushing `.env` or a token to GitHub.** Install `pre-commit` before the first real commit.
 7. **Only showing green CI.** We must show a failed gate blocking a merge.
-8. **Using paid cloud by accident** (EKS, Fargate, RDS). Stick to Oracle Always Free / HF Spaces / Minikube.
+8. **Using paid cloud by accident** (EKS ~$73/mo, Fargate, RDS, NAT Gateway ~$32/mo, Load Balancer ~$16/mo). One EC2 instance is all we need; Kubernetes stays on local minikube.
 9. **Saying every city has a sensor.** Label the source of every number.
 10. **Leaving integration to the last week.** Get the tiny end-to-end version working early.
 
