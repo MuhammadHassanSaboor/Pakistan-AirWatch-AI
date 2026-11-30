@@ -5,7 +5,15 @@ end-to-end MLOps system: versioned data, tracked experiments, a quality
 gate that can say *no*, a containerised API, and an interactive
 dashboard.
 
-![tests](https://img.shields.io/badge/tests-298%20passing-brightgreen)
+### ▶ Live: http://54.253.19.131/
+
+Running on a single AWS EC2 instance in Sydney, serving the model the
+quality gate approved. Plain HTTP, no certificate — the browser will
+say *Not secure*, which is expected for an instance addressed by IP.
+The first request after an idle period takes up to a minute while the
+API fetches live weather for every city.
+
+![tests](https://img.shields.io/badge/tests-315%20passing-brightgreen)
 ![python](https://img.shields.io/badge/python-3.11-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-informational)
 ![status](https://img.shields.io/badge/status-academic%20prototype-orange)
@@ -454,13 +462,15 @@ Open problems, named rather than left to be discovered.
    different `dataset_cohort` on the MLflow server. They are kept
    rather than deleted because the discrepancy is the clearest
    available demonstration of why the dataset needed versioning at all.
-4. **Public deployment.** The serving stack is
+4. ~~**Public deployment.**~~ **Done** — live at
+   [http://54.253.19.131/](http://54.253.19.131/). The serving stack is
    `docker-compose.prod.yml`: nginx serving the React build and
    proxying the API on one origin, with the API itself unpublished
    so port 80 is the only way in. It carries no credentials — the
    serving path imports neither Postgres nor MLflow, and the model
-   is read from a mounted file. It targets a single AWS EC2
-   instance; the full runbook, including cost control, is
+   is read from a mounted file. It runs on a single AWS EC2
+   `t4g.small`; the full runbook, including the cost-control plan
+   and every failure we hit doing it, is
    [`Documents/DEPLOYMENT.md`](Documents/DEPLOYMENT.md). The
    Kubernetes manifests stay on local minikube on purpose: EKS
    costs about $73/month for the control plane alone, which is not

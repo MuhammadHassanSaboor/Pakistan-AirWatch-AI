@@ -4,6 +4,11 @@
 every command is written out. Do them in order and do not skip any,
 because some steps exist only to stop you being charged.
 
+> **Status: live.** Deployed 30 November 2026 at **http://54.253.19.131/**
+> on a `t4g.small` in `ap-southeast-2` (Sydney). This guide has been
+> walked end to end on a fresh account, and every trap noted in it is
+> one that actually happened rather than one we anticipated.
+
 Budget: **$100 of credits**, must last **at least 6 weeks**.
 Planned spend: **$25-$35** depending on which region your account is
 in (Part 2). The rest is your safety margin.
@@ -824,7 +829,7 @@ http://YOUR_IP/
 
 The dashboard should appear. **The map takes up to a minute to fill
 on the very first visit** — the API is fetching live weather for all
-108 cities before it can forecast. That is normal once, not every
+134 cities before it can forecast. That is normal once, not every
 time.
 
 **Your project is now live on the internet.** Send that link to your

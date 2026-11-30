@@ -78,6 +78,17 @@ rewritten against a frozen clock, and the next run went green. It
 shows the gate working *and* the team responding, which is more
 convincing than a wall of passing builds.
 
+## 7. AWS — the deployed service
+
+The service is live at **http://54.253.19.131/**. Captures of the
+running site, the EC2 instance and the security group belong in
+[`07-aws-deployment/`](07-aws-deployment/), which lists exactly what
+to take and why.
+
+This section exists because the live URL is evidence only while the
+instance does. The instance is terminated once the project is marked,
+and these images are what survives it.
+
 ## Notes
 
 * The six Airflow, Kubeflow and Kubernetes captures have their browser
