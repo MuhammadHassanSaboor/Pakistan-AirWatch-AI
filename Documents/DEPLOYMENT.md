@@ -5,7 +5,13 @@ every command is written out. Do them in order and do not skip any,
 because some steps exist only to stop you being charged.
 
 Budget: **$100 of credits**, must last **at least 6 weeks**.
-Planned spend: **about $28**. The rest is your safety margin.
+Planned spend: **$25-$35** depending on which region your account is
+in (Part 2). The rest is your safety margin.
+
+**This guide assumes the AWS Free plan** — the sign-up that hands you
+$100 of credits and puts your resources inside a *project*. That plan
+changes the money rules in your favour and is why Part 1 is shorter
+than most AWS guides. Read Part 1.1 before anything else.
 
 ---
 
@@ -39,101 +45,244 @@ people can visit. That is all.
 Do not skip this. It takes 10 minutes and it is the only thing
 standing between you and a surprise bill.
 
-### 1.1 Check you are in the right place
+### 1.1 Which AWS account plan you have
 
-Go to **https://console.aws.amazon.com**. Sign in with
-`hassansaboor6464@gmail.com`.
+Sign in at **https://console.aws.amazon.com** with the email you
+signed up with.
 
-> Note: AWS has no "projects" — that is Google Cloud. AWS has one
-> *account*. If you renamed something, you renamed your **account
-> alias**, which is harmless. If the page you used does not look like
-> `console.aws.amazon.com`, stop and check you signed up with AWS and
-> not another provider.
+New AWS accounts land on the **Free plan**. You can tell you are on it
+if you were given **$100 in credits** at sign-up and the console talks
+about a **project** and a **Settings Portal**. Both of those are real
+AWS things on this plan — they are not another provider, and they are
+not the same as the old-style AWS account most tutorials and older
+guides describe. That difference is why several menus in those
+tutorials do not exist for you.
+
+**What the Free plan means for your money.** This is the important
+part, and it is good news:
+
+- **You cannot be charged by accident.** On the Free plan AWS does not
+  bill you for overspending. When the credits run out, the account is
+  **suspended** instead, and to carry on you would have to choose to
+  upgrade to a Paid plan. Nothing can silently charge your card,
+  because there is nothing to charge.
+- **AWS emails you about the credit balance by itself.** You do not
+  have to configure that. Periodic emails about your remaining credits
+  and the approaching end of the plan are part of the plan.
+
+**The two real dangers are not bills. They are deadlines:**
+
+| Danger | What happens | What to do |
+|---|---|---|
+| The Free plan ends **6 months after you created the account**, or earlier if credits run out | The account is **suspended**: the site goes down and you lose access to your data | You need ~6 weeks. Fine — but check the date in 1.2 and make sure your submission is comfortably inside it |
+| Joining an **AWS Organization**, or setting up **Control Tower** | Credits you earned expire **immediately** and you become ineligible for more | Never do either. Nothing in this guide needs them |
+
+After a suspension AWS keeps your data for **90 days** and then
+deletes the account permanently. So do not leave your only copy of
+anything on this server — the repository and your laptop stay the real
+home of the code, the model and the data.
+
+> Sources for the rules above: AWS's Free Tier FAQ,
+> https://aws.amazon.com/free/free-tier-faqs/ — worth a two-minute
+> read, because it is the only page that describes this plan properly.
 
 ### 1.2 Confirm your credits exist
 
-1. Click your **account name**, top right → **Billing and Cost
-   Management**
-2. In the left menu click **Credits**
-3. You should see your **$100** and an **expiry date**. Write that
-   date down.
+On the Free plan the credit balance is in the **Settings Portal**
+(the page where you found your project details), under **Billing**.
+On an older-style account it is **Billing and Cost Management** →
+**Credits** instead.
 
-If you see no credits, everything below still works, but you will be
-paying real money — stop and sort the credits out first.
+Write down two dates and one number:
 
-### 1.3 Turn on billing alerts
+- your **credit balance** (should be $100)
+- the **credit expiry date** — 6 months from when you created the
+  account
+- the **date your Free plan ends** — the same 6-month mark
 
-1. Still in **Billing and Cost Management** → left menu →
-   **Billing preferences**
-2. Click **Edit** in the *Alert preferences* box
-3. Tick **Receive AWS Free Tier alerts**
-4. Tick **Receive CloudWatch billing alerts**
-5. Put `hassansaboor6464@gmail.com` in the email box
-6. **Save preferences**
+Everything in this guide has to finish well before those dates.
 
-### 1.4 Create a budget that emails you
+If you see no credits at all, stop and sort that out first: without
+them you are either on a Paid plan and spending real money, or the
+account is not fully set up.
 
-1. Left menu → **Budgets** → **Create budget**
-2. Choose **Customize (advanced)**
-3. Budget type: **Cost budget** → **Next**
-4. Fill in:
-   - Budget name: `airwatch-monthly`
-   - Period: **Monthly**
-   - Budget renewal type: **Recurring budget**
-   - Budgeting method: **Fixed**
-   - Enter budgeted amount: **`25`**
-5. **Next**, then **Add an alert threshold**. Create **three** alerts,
-   clicking *Add an alert threshold* again between each:
+### 1.3 Billing alerts — try, but do not get stuck here
 
-| Alert | Threshold | Trigger | Email |
-|---|---|---|---|
-| 1 | **50**% of budgeted amount | Actual | your email |
-| 2 | **80**% of budgeted amount | Actual | your email |
-| 3 | **100**% of budgeted amount | **Forecasted** | your email |
+Most AWS guides, including an earlier version of this one, tell you to
+turn on billing alerts at
+`https://console.aws.amazon.com/billing/home#/preferences` and then
+build budgets in **AWS Budgets**.
 
-6. **Next** → **Create budget**
+**On the Free plan those pages are often not available to you.** If
+that page tells you the feature is not part of your plan, or the menu
+simply is not there, that is expected. It is not a mistake you made
+and there is nothing to fix.
 
-Alert 3 is the important one: *Forecasted* warns you based on where
+What to do:
+
+1. Try the page once. If the **Alert preferences** box is there, tick
+   **Receive AWS Free Tier alerts** and **Receive CloudWatch billing
+   alerts**, add your email, and save.
+2. If it is unavailable, **skip it and move on.** You are not
+   unprotected — see 1.4.
+
+A couple of things worth knowing if you do go looking:
+
+- **Billing preferences** (the tick boxes) and **Payment
+  preferences** (card details) are different pages with similar
+  names.
+- Billing is visible only to the **root user** — the email and
+  password you signed up with, not an extra IAM user you created.
+- The top search bar is more reliable than the menus: type
+  `billing preferences` into it. Use that trick whenever a menu path
+  in this guide does not match your screen.
+
+### 1.4 Your actual safety net on the Free plan
+
+You have three layers of protection, and none of them needs setting
+up:
+
+1. **A hard ceiling.** Credits are the ceiling. When they run out the
+   account is suspended, not billed (1.1). The worst realistic outcome
+   is your site going offline — never a bill.
+2. **Automatic emails.** AWS emails you about your remaining credit
+   balance and about the end of the plan period on its own.
+3. **A predictable, fixed spend.** This is the one that really
+   matters, and it is the reason this guide is so insistent about
+   Part 0. One `t4g.small` instance plus one 30 GB disk costs a fixed
+   amount per hour whether nobody visits or a thousand people do. You
+   cannot accidentally run up a variable bill, because nothing here
+   charges per request. **The only way to overspend is to create
+   something expensive that this guide did not ask for** — a NAT
+   Gateway, a Load Balancer, an EKS cluster or a database. That is
+   what Part 0 is protecting you from, and no alert protects you
+   better than simply not clicking those.
+
+### 1.5 Your weekly five-minute check
+
+Put a reminder in your phone for **once a week**:
+
+1. Open the **Settings Portal → Billing** (or **Billing and Cost
+   Management → Credits**) and read the remaining balance
+2. Compare it against Part 10.1 — roughly **$4-$6 of credit per
+   week** is normal for this setup
+3. If a week burned noticeably more than that, go to Part 10.4 and
+   find out what is running
+
+That weekly glance replaces everything the budgets would have told
+you. It takes two minutes and it is the one habit worth keeping.
+
+### 1.6 If AWS Budgets *is* available to you
+
+Then use it, as a bonus layer. **Budgets** → **Create budget** →
+**Customize (advanced)** → **Cost budget**:
+
+- Name `airwatch-monthly`, **Monthly**, **Recurring**, **Fixed**,
+  amount **`25`**
+- Add three alert thresholds: **50% Actual**, **80% Actual**, and
+  **100% Forecasted** — all emailing you
+
+The *Forecasted* one is the valuable one: it warns you based on where
 your spending is heading, so you hear about a mistake within hours
-instead of at the end of the month.
+rather than at the end of the month.
 
-### 1.5 Create a second, tiny budget as a tripwire
-
-Repeat 1.4 once more with:
-
-- Budget name: `airwatch-tripwire`
-- Amount: **`5`**
-- One alert: **100% of Actual**
-
-This one fires in the first day or two of normal running. That is
-intentional — it proves your alert emails actually arrive. If you
-never get an email from this budget, your alerts are broken and you
-must fix them before relying on the others.
-
-### 1.6 Check the email
-
-Go to your inbox and confirm any **AWS Notification** subscription
-emails. Unconfirmed alerts never arrive.
+Then confirm the **AWS Notification** subscription email in your
+inbox. Unconfirmed alerts never arrive, which is the most common
+reason people think their alerts work when they do not.
 
 ---
 
-## Part 2 — Pick your region
+## Part 2 — Your region
 
-A region is the city your server physically lives in.
+A region is the city your server physically lives in. Every region
+runs the same AWS, at slightly different prices and distances.
 
-1. Top right of the console, next to your account name, there is a
-   region dropdown (it probably says *N. Virginia*)
-2. Choose **Asia Pacific (Mumbai) ap-south-1**
+### 2.1 Find out which region you are in
 
-Why Mumbai: it is the closest region to Pakistan, so the dashboard
-loads noticeably faster for you and your teacher. It costs a little
-more than Virginia — around a dollar or two over six weeks — which is
-worth it.
+**On the Free plan, AWS picks your region for you at sign-up, and you
+may not be able to change it.** The familiar region dropdown that
+every tutorial points at — the city name in the top-right black bar —
+is part of the older-style console and may be missing or fixed for
+you. If so, that is the plan working as designed, not something you
+have set up wrongly.
 
-> **From now on, always check this dropdown says Mumbai before you do
-> anything.** Resources are invisible from other regions, and the most
-> common beginner panic is "my server disappeared" when it is simply
-> in a different region.
+Where to look, easiest first:
+
+1. **Settings Portal → your project → additional info.** The region is
+   listed there, like `Asia Pacific (Sydney) ap-southeast-2`.
+2. **EC2 → Instances → your instance → Networking tab.** The
+   **Availability Zone** is the region plus a letter: `ap-southeast-2b`
+   means Sydney, `ap-south-1a` means Mumbai.
+3. **The URL.** Once you are inside a service, the address bar
+   usually contains the region code, like
+   `ap-southeast-2.console.aws.amazon.com`.
+4. **The dropdown, if you have one.** Note that it is hidden on every
+   billing and account page, because billing is global and belongs to
+   no region. You have to be inside a service like EC2 to see it. On a
+   narrow window it shrinks to a globe icon or disappears entirely —
+   maximise the window or zoom out with `Ctrl` + `-`.
+
+Write your region code down. Two things depend on it:
+
+- **Key pairs and servers are per-region.** A key made in one region
+  cannot open a server in another, and a server in one region is
+  completely invisible while the console is pointed at a different
+  one. "My server disappeared" is almost always this.
+- **Prices differ by region** — see 2.3.
+
+### 2.2 Whichever region you have is fine. Use it.
+
+There is nothing wrong, unsupported or against the rules about any
+commercial AWS region. Sydney, Mumbai, Virginia — same services, same
+console, same instance types, and your credits apply across regions.
+A project deployed in Sydney is as valid as one deployed anywhere
+else, and nobody marking your work will know or care.
+
+**So do not spend time trying to move.** If your region is already
+chosen and the dropdown will not let you change it, carry straight on
+to Part 3.
+
+### 2.3 What the region actually costs you
+
+Two things vary, and neither is a reason to stop:
+
+| | Mumbai `ap-south-1` | Sydney `ap-southeast-2` |
+|---|---|---|
+| `t4g.small` per hour | ~$0.011 | ~$0.021 |
+| Per month | ~$8 | ~$15 |
+| Round trip from Pakistan | ~30-50 ms | ~250+ ms |
+
+So Sydney costs roughly **$10-12 more over six weeks** than Mumbai,
+and every click on the dashboard takes about a fifth of a second
+longer to come back. Out of $100 of credits, and for a project being
+marked, neither is close to a problem: the full six-week cost in
+Sydney is about **$33** (Part 10.1), leaving you around **$67** spare.
+
+> Prices change and vary by operating system. The numbers above are
+> approximate, from third-party price trackers rather than AWS's own
+> page. Check the AWS Pricing Calculator if you want exact figures —
+> but for deciding whether to carry on, the answer is yes either way.
+
+### 2.4 Only if you can change region, and want to
+
+If you do have a working region dropdown, **nothing has been
+installed yet**, and you would rather be in Mumbai for the speed, it
+is a 15-minute redo:
+
+1. Point the dropdown at the region your current server is in
+2. **Instances** → tick it → **Instance state** → **Terminate**
+3. **Elastic Block Store → Volumes** → delete any volume left in the
+   `available` state. A terminated instance usually takes its volume
+   with it, but check — an orphan volume keeps charging
+4. Point the dropdown at **Asia Pacific (Mumbai) ap-south-1** and redo
+   Part 3 and Part 4 there
+
+You must create a **new** `airwatch-key` in the new region; the old
+`.pem` will not work. Delete the old file so you cannot confuse them.
+
+**Do not do this once Part 7 is done.** Past that point you would be
+re-uploading the model and dataset to save a few dollars, which is not
+worth your time.
 
 ---
 
@@ -210,13 +359,23 @@ Now set **exactly two** rules:
 
 | Rule | Type | Source type | Source | Meaning |
 |---|---|---|---|---|
-| 1 | **SSH** | **My IP** | (fills automatically) | only you can log in |
+| 1 | **SSH** | **Custom** | your IPv4 address + `/32` | only you can log in |
 | 2 | **HTTP** | **Anywhere** | `0.0.0.0/0` | the public can see the site |
 
 Click **Add security group rule** to add the second one.
 
+For rule 1, get your address from **https://checkip.amazonaws.com**
+and type it in with `/32` on the end, like `137.59.228.14/32`.
+
+> **Ignore the My IP button**, tempting as it is. It copies whichever
+> address kind your *browser* used, which on most Pakistani networks
+> is IPv6 — something like `2400:adc5::/32`. `ssh` arrives over IPv4,
+> so the rule then blocks the only address you use, and you get a
+> timeout that looks identical to having no rule at all. Section 5.2
+> explains this; typing the IPv4 address by hand avoids it.
+
 > **Do not set SSH to Anywhere.** A server with SSH open to the whole
-> internet is attacked within minutes. If your home IP changes later
+> internet is attacked within minutes. When your home address changes
 > you can edit this rule in one click.
 
 ### 4.6 Storage
@@ -239,7 +398,8 @@ Wait until **Instance state** is *Running* and both status checks say
 ### 4.8 Write down the address
 
 Click your instance. Copy the **Public IPv4 address** (looks like
-`13.233.x.x`). You will use it many times. Call it `YOUR_IP` below.
+`13.233.x.x` or `54.253.x.x`). You will use it many times. Call it
+`YOUR_IP` below.
 
 > This address changes if you ever **stop** and **start** the
 > instance. There is a way to pin it (an Elastic IP), but it costs the
@@ -262,10 +422,192 @@ Type `yes` when it asks about authenticity. Your prompt should change
 to something like `ubuntu@ip-172-31-x-x:~$`. **You are now typing on
 the server, not your laptop.**
 
-> **Stuck here?** If it hangs with no response, your SSH rule has the
-> wrong IP — your internet address changed. Fix: EC2 → Security Groups
-> → `airwatch-sg` → Inbound rules → Edit → set SSH source to **My IP**
-> again → Save.
+### 5.1 When it fails
+
+Read the exact error. The three failures look alike on screen but
+have nothing to do with each other.
+
+| What you see | What it means | Go to |
+|---|---|---|
+| `Connection timed out` | your packets never arrived; something is dropping them silently | 5.2 |
+| `Connection refused` | you reached the machine, but nothing is listening on port 22 | 5.3 |
+| `UNPROTECTED PRIVATE KEY FILE` | the key file's permissions are too open | 5.4 |
+| `Permission denied (publickey)` | wrong key, or wrong username | 5.5 |
+
+### 5.2 `Connection timed out`
+
+A timeout is almost always the firewall. Work through these **in
+order** and stop when it connects.
+
+**a. Is the security group actually allowing you in?**
+
+This is the cause nine times out of ten.
+
+1. EC2 → **Instances** → click your instance
+2. **Security** tab → click the security group (`airwatch-sg`)
+3. Look at **Inbound rules**. You need a row that is literally:
+   type **SSH**, port **22**, source **`<something>/32`** or
+   `0.0.0.0/0`
+4. If there is no SSH row at all, that is your answer — it was never
+   added, or it was added as an *outbound* rule by mistake
+
+**b. Has your home IP address changed?**
+
+"My IP" writes down your address at the moment you clicked it. Home
+internet in Pakistan usually hands out a new address every time the
+router reconnects, so a rule written yesterday is often already
+wrong — and a wrong IP times out in exactly the same way as no rule
+at all.
+
+1. Check what your address is **now**: open
+   **https://checkip.amazonaws.com** in your browser
+2. Compare it with the number in the SSH rule. Different? That is it.
+3. **Edit inbound rules** → on the SSH row, set Source type to
+   **Custom** and type your address followed by `/32`, for example
+   `137.59.228.14/32` → **Save rules**
+4. The change takes effect in a second or two. Try `ssh` again.
+
+> Each time you come back to the server after a few days, expect to
+> redo this one step. It is normal, not a mistake.
+
+**The "My IP" trap: addresses come in two kinds.**
+
+Do not use the **My IP** button in Pakistan. There are two kinds of
+internet address, and mixing them up produces a timeout that looks
+exactly like a missing rule:
+
+| Kind | Looks like | Used by |
+|---|---|---|
+| **IPv4** | `137.59.228.14` — four numbers | `ssh` from your laptop |
+| **IPv6** | `2400:adc5::` — letters and colons | often your browser |
+
+**My IP** fills in whichever kind *your browser* happened to use. On
+most Pakistani mobile and home networks the browser connects over
+IPv6, so the rule is saved as something like `2400:adc5::/32` — while
+`ssh` is still arriving over IPv4. The rule then protects the server
+from the only address you actually use.
+
+**If the source in your SSH row contains colons, that is your bug.**
+
+Fixing it needs one more trick, because AWS will not let you edit an
+IPv6 rule into an IPv4 one. Typing the right address over the wrong
+one gets you:
+
+> *You may not specify an IPv4 CIDR for an existing IPv6 CIDR rule.*
+
+So delete and recreate rather than edit:
+
+1. **Edit inbound rules** → click **Delete** on the SSH row. Leave the
+   HTTP row alone.
+2. Click **Add rule**
+3. **Type** → **SSH** (protocol TCP and port 22 fill themselves in)
+4. **Source type** → **Custom**
+5. In the source box type your IPv4 address from
+   `checkip.amazonaws.com` with `/32` on the end, then press **Enter**
+6. Check it became a **blue chip**. Loose text in the box is not a
+   value, and saving gives *"CIDR block, a security group ID or a
+   prefix list has to be specified"*
+7. **Save rules**
+
+You should end up with exactly two rules: SSH on 22 from your
+address, HTTP on 80 from `0.0.0.0/0`.
+
+**c. Are you looking at the right region, and the right address?**
+
+- The region dropdown (top right) must show the region the server is
+  in. If it shows a different city you are looking at a different,
+  empty account view.
+- Use the **Public IPv4 address**, not the Private one. A private
+  address starts with `172.31.`, `10.` or `192.168.` and will never
+  work from your laptop.
+- The public address **changes** every time you stop and start the
+  instance. If you stopped it, go read the new one.
+
+**d. Is the instance really running?**
+
+**Instance state** must say *Running* and **Status checks** must say
+*2/2 checks passed*. Right after a launch, `3/3` or `2/2` takes about
+two minutes. SSH refuses to work before the first boot finishes.
+
+**e. Is your own network blocking outbound port 22?**
+
+University and office networks, and a few mobile carriers, block
+port 22 going out. Everything above can be perfect and it will still
+time out. Test it from **PowerShell** (not Git Bash):
+
+```powershell
+Test-NetConnection -ComputerName YOUR_IP -Port 22
+```
+
+`TcpTestSucceeded : False` while the security group is definitely
+correct means your network is the blocker. Two ways round it:
+
+- **Switch networks** — a mobile hotspot is the quickest test, and
+  usually just works.
+- **Use the browser instead** — see 5.6. This needs no port 22 from
+  your laptop at all.
+
+### 5.3 `Connection refused`
+
+You reached the machine and it actively said no. Usually this means
+the server is still booting — wait two minutes and retry. If it keeps
+happening, the instance has a problem: EC2 → **Instances** → select
+it → **Actions** → **Monitor and troubleshoot** → **Get system log**,
+and read the last twenty lines.
+
+### 5.4 `UNPROTECTED PRIVATE KEY FILE`
+
+SSH refuses a key that other accounts on your computer could read.
+On Windows, `chmod 400` in Git Bash often does nothing, because
+Windows file permissions are not Unix ones. Fix it properly in
+**PowerShell**:
+
+```powershell
+cd $env:USERPROFILE\.ssh
+icacls airwatch-key.pem /inheritance:r
+icacls airwatch-key.pem /grant:r "$($env:USERNAME):(R)"
+```
+
+The first line removes every inherited permission; the second gives
+read access to you alone. Then try `ssh` again.
+
+### 5.5 `Permission denied (publickey)`
+
+- The **username** must be `ubuntu`. Not `root`, not `admin`, not
+  `ec2-user` — those are for other operating systems.
+- The key must be the one you selected in step 4.4. Key pairs are
+  **per region**, so a key made in one region cannot open a server in
+  another.
+- If you downloaded the key more than once, you may have
+  `airwatch-key (1).pem`. Only the original works.
+
+### 5.6 The fallback that always works: log in from the browser
+
+If port 22 is blocked on your side, AWS can connect for you. Your
+browser talks to AWS on port 443, which nothing blocks, and AWS opens
+the SSH session from its end.
+
+1. Add one inbound rule to `airwatch-sg`: type **SSH**, source
+   **Anywhere** `0.0.0.0/0`
+2. EC2 → **Instances** → tick your instance → **Connect**
+3. Tab: **EC2 Instance Connect** → User name `ubuntu` → **Connect**
+4. A black terminal opens in the browser tab. Every command in
+   Part 6 onward works here, typed or pasted.
+
+Two honest caveats:
+
+- Opening SSH to `0.0.0.0/0` means the whole internet can *attempt*
+  to log in. They cannot get in without your private key, and Ubuntu
+  disables password logins by default, so this is survivable for six
+  weeks — but it is weaker than a single address, and you will see
+  failed login attempts in the logs. Narrow it back to your own
+  IPv4 address with `/32` once you
+  are on a network that allows port 22.
+- The browser terminal cannot receive files. Part 7 copies the model
+  and dataset with `scp`, which **does** need port 22 from your
+  laptop. If you are stuck in the browser, use the mobile-hotspot
+  trick for that one step, or push those two files to a cloud link
+  and `curl` them down on the server.
 
 ---
 
@@ -349,10 +691,10 @@ cd Pakistan-AirWatch-AI
 mkdir -p models data/raw
 ```
 
-### 7.2 Copy the model and the data (on your LAPTOP)
+### 7.2 Copy the model (on your LAPTOP)
 
 Open a **new** Git Bash window — this runs on your laptop, not the
-server.
+server. Leave the server window alone.
 
 ```bash
 cd "c:/Users/hp/Dropbox/PC (2)/Desktop/One Drive Folder/OneDrive/Projects/Pakistan-AirWatch-AI"
@@ -360,26 +702,70 @@ cd "c:/Users/hp/Dropbox/PC (2)/Desktop/One Drive Folder/OneDrive/Projects/Pakist
 scp -i ~/.ssh/airwatch-key.pem -r \
     models/production \
     ubuntu@YOUR_IP:~/Pakistan-AirWatch-AI/models/
+```
 
+About 14 MB, under a minute.
+
+**Why copy instead of `dvc pull`:** `dvc pull` would need your DagsHub
+token stored on a public server. Copying the files keeps the server
+free of credentials entirely, which matters because this repository is
+public.
+
+### 7.3 Copy the fallback data — a slice, not the whole table
+
+Do **not** send `data/raw/airquality_hourly.parquet` as it stands. It
+is 89 MB, and on a home connection to a server on the far side of the
+world that transfer routinely dies part-way with `lost connection`.
+
+You do not need it in full. The API reads that file in exactly one
+place — `_load_historical(days=10)` in `src/serving/live_features.py`,
+the fallback the dashboard uses when the free Open-Meteo quota runs
+out — and it only ever looks at the **last ten days**. Sending the
+other 37,600 hours costs you the upload, and costs the server memory
+every time the fallback loads, because the whole file is read before
+it is filtered.
+
+So cut a slice first, **on your laptop**:
+
+```bash
+conda activate airwatch
+python -m scripts.make_deploy_slice --out /tmp/airquality_hourly.parquet
+```
+
+It prints the row count, the window and the size — about **2 MB** for
+45 days, all 108 cities, identical columns. Then send that:
+
+```bash
 scp -i ~/.ssh/airwatch-key.pem \
-    data/raw/airquality_hourly.parquet \
+    /tmp/airquality_hourly.parquet \
     ubuntu@YOUR_IP:~/Pakistan-AirWatch-AI/data/raw/
 ```
 
-That is about 103 MB and takes a few minutes.
+Seconds rather than minutes, and nothing to resume.
 
-**Why copy instead of `dvc pull`:** `dvc pull` would need your DagsHub
-password stored on a public server. Copying the two files keeps the
-server free of passwords entirely.
+> **Git Bash path warning.** Write laptop paths in the `/c/Users/...`
+> form, never `C:/Users/...`. `scp` reads anything before a colon as a
+> machine name, so `C:/Users/...` makes it try to contact a computer
+> called `C`.
 
-### 7.3 Check they arrived (on the server)
+The full dataset stays on your laptop and in DVC. Nothing is lost, and
+training is unaffected — the server never trains.
+
+### 7.4 Check they arrived (on the server)
 
 ```bash
-ls -la ~/Pakistan-AirWatch-AI/models/production/model.pkl
+ls -lh ~/Pakistan-AirWatch-AI/models/production/model.pkl
 ls -lh ~/Pakistan-AirWatch-AI/data/raw/airquality_hourly.parquet
 ```
 
-Both must exist. The parquet should be about **89M**.
+Both must exist: the model about **6.9M**, the data slice about
+**2.1M**.
+
+> **If a transfer dies part-way**, `scp` leaves a truncated file behind
+> rather than deleting it, and a truncated parquet fails at read time
+> with a confusing error rather than at copy time. Always check the
+> size here, and just re-run the `scp` if it looks wrong — it
+> overwrites.
 
 ---
 
@@ -438,7 +824,7 @@ http://YOUR_IP/
 
 The dashboard should appear. **The map takes up to a minute to fill
 on the very first visit** — the API is fetching live weather for all
-134 cities before it can forecast. That is normal once, not every
+108 cities before it can forecast. That is normal once, not every
 time.
 
 **Your project is now live on the internet.** Send that link to your
@@ -450,27 +836,41 @@ teacher.
 
 ### 10.1 What you are spending
 
-| Item | Per month | 6 weeks |
-|---|---|---|
-| t4g.small instance | ~$12.30 | ~$18.50 |
-| 30 GB gp3 storage | ~$2.40 | ~$3.60 |
-| Public IPv4 address | ~$3.60 | ~$5.40 |
-| Data transfer out | $0 (100 GB/month free) | $0 |
-| **Total** | **~$18.30** | **~$27.50** |
+Use the column for your region from Part 2.1.
 
-Against $100 of credits, that leaves roughly **$72 spare**. You can
-comfortably run this for five months if you need to.
+| Item | Mumbai, 6 weeks | Sydney, 6 weeks |
+|---|---|---|
+| t4g.small instance | ~$12 | ~$23 |
+| 30 GB gp3 storage | ~$3.60 | ~$4.30 |
+| Public IPv4 address | ~$5.40 | ~$5.40 |
+| Data transfer out | $0 (100 GB/month free) | $0 |
+| **Total** | **~$21** | **~$33** |
+
+Against $100 of credits that leaves **$67-$79 spare** — so even the
+more expensive region has roughly three times the headroom you need.
+Per day that is about **$0.50** in Mumbai and **$0.80** in Sydney.
+
+Note the shape of this bill: **it is the same every day no matter how
+many people use the site.** Nothing in this stack charges per request
+or per visitor. A day that costs noticeably more than the figures
+above does not mean your site got popular — it means something extra
+is running.
 
 ### 10.2 Check your spending every few days
 
-1. **Billing and Cost Management** → **Cost Explorer**
-2. Look at *Daily* costs
+On the Free plan, read the **remaining credit balance** in the
+**Settings Portal → Billing**. Older-style accounts have **Billing
+and Cost Management → Cost Explorer** with a *Daily* view, which is
+more detailed if you have it.
 
-A normal day is **$0.55–$0.65**. If you ever see a day above **$2**,
-something is running that should not be. Go to Part 10.4 immediately.
+Either way, the number to carry in your head is **$4-$6 of credit per
+week**. If a week burned much more than that, something is running
+that should not be — go to Part 10.4.
 
-Also check **Billing → Credits** weekly to watch the remaining
-balance.
+> If **Cost Explorer** is not available on your plan, the credit
+> balance is enough. You are watching a single fixed-price server, so
+> the balance dropping faster than expected is the only signal you
+> need.
 
 ### 10.3 Saving money when nobody is looking
 
@@ -478,13 +878,26 @@ If you do not need the site visible at night, stop the instance:
 
 - EC2 → Instances → select → **Instance state** → **Stop instance**
 
-Stopped instances cost nothing for compute (you still pay the $2.40/mo
-storage). **But the public address changes when you start it again**,
-so you would have to send a new link. For a project being marked, the
-simpler and safer choice is to leave it running — $18/month is well
-inside your budget.
+Stopped instances cost nothing for compute (you still pay the few
+dollars a month for storage). **But the public address changes when
+you start it again**, so you would have to send a new link, and a
+marker who opens an old link sees nothing. For a project being marked
+that risk is worse than the saving: leave it running. Part 10.1 shows
+the full six weeks costs a third of your credits at most.
 
-### 10.4 If a cost alert arrives
+### 10.4 If your credits are draining too fast
+
+The trigger is either a cost alert, if your plan gives you them, or
+your weekly check in 1.5 showing more than about $6 of credit gone in
+a week.
+
+Work out what is running. **EC2 → Instances**, with the region
+dropdown set to your region, should show **exactly one** instance. If
+you have ever switched regions while experimenting, check the other
+regions too — a forgotten instance in another region keeps charging
+and is invisible from this one.
+
+If you have **Cost Explorer**, it names the culprit directly:
 
 1. **Billing → Cost Explorer**, group by **Service**
 2. Find the service that is not `EC2 - Other` or `Elastic Compute
@@ -567,7 +980,8 @@ On the server:
 ```bash
 cd ~/Pakistan-AirWatch-AI
 echo "GRAFANA_PASSWORD=choose-something-long" >> .env
-docker compose -f docker-compose.prod.yml --profile monitoring up -d
+docker compose -f docker-compose.prod.yml \
+               -f docker-compose.monitoring.yml up -d
 ```
 
 On your laptop:
@@ -584,7 +998,8 @@ Running these two extra containers uses more of the 2 GB of memory.
 Turn them off when you are done:
 
 ```bash
-docker compose -f docker-compose.prod.yml --profile monitoring down
+docker compose -f docker-compose.prod.yml \
+               -f docker-compose.monitoring.yml down
 ```
 
 ---
@@ -593,7 +1008,7 @@ docker compose -f docker-compose.prod.yml --profile monitoring down
 
 | What you see | What it means | Fix |
 |---|---|---|
-| SSH hangs forever | Your home IP changed | Security group → SSH source → **My IP** |
+| SSH hangs forever | Your address changed, or the rule holds an IPv6 address | Security group → SSH source → **Custom** → your IPv4 from checkip.amazonaws.com + `/32` (see 5.2) |
 | `Permission denied (publickey)` | Wrong key or wrong user | Use `ubuntu@`, and `chmod 400` the .pem |
 | Browser spins, never loads | Security group has no HTTP rule | Add inbound **HTTP / 0.0.0.0/0** |
 | Site worked, now dead after reboot | Containers did not restart | `docker compose -f docker-compose.prod.yml up -d` |

@@ -1,0 +1,62 @@
+# ═══════════════════════════════════════════════════════════════
+# Pakistan AirWatch AI — optional monitoring overlay
+#
+#   export GRAFANA_PASSWORD='something-long'
+#   docker compose -f docker-compose.prod.yml \
+#                  -f docker-compose.monitoring.yml up -d
+#
+# This lives in its own file rather than behind `profiles:` in the
+# production file. Compose resolves every ${...} in a file before it
+# works out which profiles are active, so a `:?` guard on a service
+# that is not being started still aborts the whole `up`. Keeping the
+# overlay separate means the production stack starts with no
+# environment variables set at all, and the password stays mandatory
+# for anyone who actually turns monitoring on.
+#
+# Both services bind to 127.0.0.1, so neither is reachable from the
+# internet even though the host has a public address. Reach them over
+# an SSH tunnel:
+#
+#   ssh -i key.pem -L 3001:localhost:3001 -L 9090:localhost:9090 ubuntu@HOST
+# ═══════════════════════════════════════════════════════════════
+
+services:
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: airwatch-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: airwatch-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  promdata:
+  grafanadata:
