@@ -78,16 +78,43 @@ rewritten against a frozen clock, and the next run went green. It
 shows the gate working *and* the team responding, which is more
 convincing than a wall of passing builds.
 
+## 0. The dashboard
+
+| File | What it shows |
+|---|---|
+| [`00-dashboard/live_dashboard.png`](00-dashboard/live_dashboard.png) | The deployed dashboard at **http://54.253.19.131/** — national AQI, most polluted and cleanest cities, all 134 cities on the map at the selected horizon, EPA-category distribution, per-province means, population exposure, and elevation against air quality |
+
+This is the README's header image. The header bar carries the
+deployed model version and the data age, and the footer carries the
+model's MAE — the interface states its own uncertainty rather than
+presenting the forecast as fact.
+
 ## 7. AWS — the deployed service
 
-The service is live at **http://54.253.19.131/**. Captures of the
-running site, the EC2 instance and the security group belong in
-[`07-aws-deployment/`](07-aws-deployment/), which lists exactly what
-to take and why.
+| File | What it shows |
+|---|---|
+| [`07-aws-deployment/ec2_instance_running.png`](07-aws-deployment/ec2_instance_running.png) | `airwatch-server`, a `t4g.small`, state **Running** |
+| [`07-aws-deployment/security_groups.png`](07-aws-deployment/security_groups.png) | `airwatch-sg` — SSH restricted to one address, HTTP open |
+| [`07-aws-deployment/ebs_volume_30gb.png`](07-aws-deployment/ebs_volume_30gb.png) | The 30 GiB gp3 root volume, in use and healthy |
+| [`07-aws-deployment/credits_and_plan.png`](07-aws-deployment/credits_and_plan.png) | Free plan: $120 of credits remaining, 182 days left, amount due $0.00 |
+| [`07-aws-deployment/budgets.png`](07-aws-deployment/budgets.png) | Two cost budgets — $25 monthly, and a deliberate $5 tripwire |
+| [`07-aws-deployment/cost_explorer.png`](07-aws-deployment/cost_explorer.png) | Total cost $0.00, fully covered by credits |
+
+The pair worth looking at together is the plan page and the budgets
+page. The plan page shows the structural guarantee — *no charges while
+on the free plan* — and the budgets show the alerting on top of it.
+The $5 tripwire is set low on purpose, so it fires during normal
+running and proves the alert emails actually arrive; an alert nobody
+has seen work is not protection.
 
 This section exists because the live URL is evidence only while the
 instance does. The instance is terminated once the project is marked,
 and these images are what survives it.
+
+> The account ID is redacted in `ebs_volume_30gb.png`. It is not a
+> credential, but it is the identifier needed to aim a cross-account
+> policy or a targeted phishing attempt at the account, and this
+> repository is public.
 
 ## Notes
 

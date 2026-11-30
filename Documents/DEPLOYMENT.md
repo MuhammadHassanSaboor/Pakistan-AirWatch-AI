@@ -98,14 +98,29 @@ On the Free plan the credit balance is in the **Settings Portal**
 On an older-style account it is **Billing and Cost Management** →
 **Credits** instead.
 
-Write down two dates and one number:
+The page states all of it at once: **Balance**, **Current plan**,
+**Days remaining** with the end date, and **Credits remaining**.
 
-- your **credit balance** (should be $100)
-- the **credit expiry date** — 6 months from when you created the
-  account
-- the **date your Free plan ends** — the same 6-month mark
+Write down two things:
 
-Everything in this guide has to finish well before those dates.
+- your **credits remaining** — $100 at sign-up, and more if you have
+  completed any of the activities AWS offers credit for
+- the **date the plan ends**, shown next to *Days remaining*
+
+Everything in this guide has to finish well before that date.
+
+> On this account the page read **$120.00 remaining** and **182 days
+> (30 May 2027)**, against a project that needs six weeks. That is the
+> comfortable case, and it is worth confirming you are in it before
+> you build anything.
+
+Note what the Balance box says: *"No charges while on the free plan"*,
+amount due **$0.00**. That is the guarantee in 1.1, in AWS's own
+words, on your own account.
+
+If you see no credits at all, stop and sort that out first: without
+them you are either on a Paid plan and spending real money, or the
+account is not fully set up.
 
 If you see no credits at all, stop and sort that out first: without
 them you are either on a Paid plan and spending real money, or the
@@ -118,10 +133,13 @@ turn on billing alerts at
 `https://console.aws.amazon.com/billing/home#/preferences` and then
 build budgets in **AWS Budgets**.
 
-**On the Free plan those pages are often not available to you.** If
-that page tells you the feature is not part of your plan, or the menu
-simply is not there, that is expected. It is not a mistake you made
-and there is nothing to fix.
+**The two differ, and only one of them is a problem.**
+
+- **AWS Budgets works.** Create the budgets in 1.6 — we did, and they
+  sit there reporting `OK` against a $25 and a $5 threshold.
+- **The billing-preferences tick boxes may not.** This page can report
+  that the feature is not part of your plan. That is expected, it is
+  not a mistake you made, and there is nothing to fix.
 
 What to do:
 
@@ -144,8 +162,9 @@ A couple of things worth knowing if you do go looking:
 
 ### 1.4 Your actual safety net on the Free plan
 
-You have three layers of protection, and none of them needs setting
-up:
+Set the budgets up in 1.6 — they work on this plan. But understand
+that they are the *fourth* layer, not the first. These three protect
+you whether or not you ever configure anything:
 
 1. **A hard ceiling.** Credits are the ceiling. When they run out the
    account is suspended, not billed (1.1). The worst realistic outcome
@@ -174,18 +193,25 @@ Put a reminder in your phone for **once a week**:
 3. If a week burned noticeably more than that, go to Part 10.4 and
    find out what is running
 
-That weekly glance replaces everything the budgets would have told
-you. It takes two minutes and it is the one habit worth keeping.
+A budget emails you when a threshold is crossed. This weekly glance
+tells you the thing a budget cannot: how much of your *credit* is
+left, which is the number that actually decides whether your site is
+still up in six weeks.
 
-### 1.6 If AWS Budgets *is* available to you
+### 1.6 Create the budgets
 
-Then use it, as a bonus layer. **Budgets** → **Create budget** →
-**Customize (advanced)** → **Cost budget**:
+**Budgets** → **Create budget** → **Customize (advanced)** →
+**Cost budget**:
 
 - Name `airwatch-monthly`, **Monthly**, **Recurring**, **Fixed**,
   amount **`25`**
 - Add three alert thresholds: **50% Actual**, **80% Actual**, and
   **100% Forecasted** — all emailing you
+
+Then repeat it once more as a **tripwire**: name `airwatch-tripwire`,
+amount **`5`**, one alert at **100% Actual**. It is meant to fire
+early in normal running, which is how you find out your alert emails
+actually arrive. An alert you have never seen work is not protection.
 
 The *Forecasted* one is the valuable one: it warns you based on where
 your spending is heading, so you hear about a mistake within hours
