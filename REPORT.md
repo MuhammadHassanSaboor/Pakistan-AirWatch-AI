@@ -839,7 +839,7 @@ Two cartographic decisions worth recording:
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | **Cloud deployment.** §3.9 is explicit that *"local execution alone is insufficient"*. Target is **AWS EC2** (one `t4g.small`, Arm, ~$18/month against $100 of account credits). The serving stack is `docker-compose.prod.yml` and the runbook, including the cost-control plan, is [`Documents/DEPLOYMENT.md`](Documents/DEPLOYMENT.md); what remains is creating the instance and running it | all three |
+| 1 | ~~**Cloud deployment.**~~ **Done, 30 November 2026.** §3.9 is explicit that *"local execution alone is insufficient"*. Live at [http://54.253.19.131/](http://54.253.19.131/) on one `t4g.small` (Arm, Ubuntu 24.04) in `ap-southeast-2`, serving `docker-compose.prod.yml` — nginx and the API on one origin, no credentials on the host. ~$33 of the $100 credits for six weeks. Runbook: [`Documents/DEPLOYMENT.md`](Documents/DEPLOYMENT.md) | all three |
 | 2 | **Screenshots of the running systems** — Airflow, Kubeflow, Kubernetes, Grafana alert, Feast. The code and the runs exist; the UI captures do not. See [`Documents/evidence/README.md`](Documents/evidence/README.md) | Mudassar, Ifraz |
 | 3 | ~~LightGBM / RandomForest runs~~ **Done** on 36 cities as a residual blend (5.4). The full-dataset confirmation was started and deliberately cancelled (5.4) | Mudassar |
 | 4 | Baselines on the current dataset — **persistence, seasonal naive and rolling mean done** on `be78c9d1` (5.2). Ridge, decision tree and global mean do not fit in 16 GB at this scale and remain on the older `b3dce04a` | Ifraz |
