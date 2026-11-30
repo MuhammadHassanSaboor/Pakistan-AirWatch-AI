@@ -5,7 +5,13 @@ every command is written out. Do them in order and do not skip any,
 because some steps exist only to stop you being charged.
 
 Budget: **$100 of credits**, must last **at least 6 weeks**.
-Planned spend: **about $28**. The rest is your safety margin.
+Planned spend: **$25-$35** depending on which region your account is
+in (Part 2). The rest is your safety margin.
+
+**This guide assumes the AWS Free plan** — the sign-up that hands you
+$100 of credits and puts your resources inside a *project*. That plan
+changes the money rules in your favour and is why Part 1 is shorter
+than most AWS guides. Read Part 1.1 before anything else.
 
 ---
 
@@ -39,173 +45,244 @@ people can visit. That is all.
 Do not skip this. It takes 10 minutes and it is the only thing
 standing between you and a surprise bill.
 
-### 1.1 Check you are in the right place
+### 1.1 Which AWS account plan you have
 
-Go to **https://console.aws.amazon.com**. Sign in with
-`hassansaboor6464@gmail.com`.
+Sign in at **https://console.aws.amazon.com** with the email you
+signed up with.
 
-> Note: AWS has no "projects" — that is Google Cloud. AWS has one
-> *account*. If you renamed something, you renamed your **account
-> alias**, which is harmless. If the page you used does not look like
-> `console.aws.amazon.com`, stop and check you signed up with AWS and
-> not another provider.
+New AWS accounts land on the **Free plan**. You can tell you are on it
+if you were given **$100 in credits** at sign-up and the console talks
+about a **project** and a **Settings Portal**. Both of those are real
+AWS things on this plan — they are not another provider, and they are
+not the same as the old-style AWS account most tutorials and older
+guides describe. That difference is why several menus in those
+tutorials do not exist for you.
+
+**What the Free plan means for your money.** This is the important
+part, and it is good news:
+
+- **You cannot be charged by accident.** On the Free plan AWS does not
+  bill you for overspending. When the credits run out, the account is
+  **suspended** instead, and to carry on you would have to choose to
+  upgrade to a Paid plan. Nothing can silently charge your card,
+  because there is nothing to charge.
+- **AWS emails you about the credit balance by itself.** You do not
+  have to configure that. Periodic emails about your remaining credits
+  and the approaching end of the plan are part of the plan.
+
+**The two real dangers are not bills. They are deadlines:**
+
+| Danger | What happens | What to do |
+|---|---|---|
+| The Free plan ends **6 months after you created the account**, or earlier if credits run out | The account is **suspended**: the site goes down and you lose access to your data | You need ~6 weeks. Fine — but check the date in 1.2 and make sure your submission is comfortably inside it |
+| Joining an **AWS Organization**, or setting up **Control Tower** | Credits you earned expire **immediately** and you become ineligible for more | Never do either. Nothing in this guide needs them |
+
+After a suspension AWS keeps your data for **90 days** and then
+deletes the account permanently. So do not leave your only copy of
+anything on this server — the repository and your laptop stay the real
+home of the code, the model and the data.
+
+> Sources for the rules above: AWS's Free Tier FAQ,
+> https://aws.amazon.com/free/free-tier-faqs/ — worth a two-minute
+> read, because it is the only page that describes this plan properly.
 
 ### 1.2 Confirm your credits exist
 
-1. Click your **account name**, top right → **Billing and Cost
-   Management**
-2. In the left menu click **Credits**
-3. You should see your **$100** and an **expiry date**. Write that
-   date down.
+On the Free plan the credit balance is in the **Settings Portal**
+(the page where you found your project details), under **Billing**.
+On an older-style account it is **Billing and Cost Management** →
+**Credits** instead.
 
-If you see no credits, everything below still works, but you will be
-paying real money — stop and sort the credits out first.
+Write down two dates and one number:
 
-### 1.3 Turn on billing alerts
+- your **credit balance** (should be $100)
+- the **credit expiry date** — 6 months from when you created the
+  account
+- the **date your Free plan ends** — the same 6-month mark
 
-The reliable way to reach this page is to paste the address straight
-into the browser, because AWS keeps moving and renaming the billing
-menus:
+Everything in this guide has to finish well before those dates.
 
-> **https://console.aws.amazon.com/billing/home#/preferences**
+If you see no credits at all, stop and sort that out first: without
+them you are either on a Paid plan and spending real money, or the
+account is not fully set up.
 
-Then:
+### 1.3 Billing alerts — try, but do not get stuck here
 
-1. Find the **Alert preferences** box and click **Edit**
-2. Tick **Receive AWS Free Tier alerts**
-3. Tick **Receive CloudWatch billing alerts**
-4. Put your email in the box
-5. **Save preferences**
+Most AWS guides, including an earlier version of this one, tell you to
+turn on billing alerts at
+`https://console.aws.amazon.com/billing/home#/preferences` and then
+build budgets in **AWS Budgets**.
 
-**If you cannot find it, or the page says you have no permission:**
+**On the Free plan those pages are often not available to you.** If
+that page tells you the feature is not part of your plan, or the menu
+simply is not there, that is expected. It is not a mistake you made
+and there is nothing to fix.
 
-- Two separate things have similar names. The left menu has
-  **Billing preferences** (this page, with the tick boxes) and also
-  **Payment preferences** (card details). You want the first one.
-- On some newer accounts the tick boxes live under
-  **Preferences and settings → Billing preferences** instead of a
-  top-level menu entry. Same page, one level deeper.
-- The top search bar always works: click it, type `billing
-  preferences`, and open the result. Use this whenever a menu
-  path in this guide does not match what you see.
-- Billing is only visible to the **root user** — the email and
-  password you signed up with. If you made an extra IAM user, log out
-  and log back in as the root user.
+What to do:
 
-**Does it matter if you skip this?** Only a little. These two tick
-boxes are the old, coarse warnings. The budgets in 1.4 and 1.5 are
-what actually protect you, and they work whether or not you managed
-to tick these. So if this page is fighting you, move on to 1.4 and
-come back later.
+1. Try the page once. If the **Alert preferences** box is there, tick
+   **Receive AWS Free Tier alerts** and **Receive CloudWatch billing
+   alerts**, add your email, and save.
+2. If it is unavailable, **skip it and move on.** You are not
+   unprotected — see 1.4.
 
-> **Note for Part 2:** every billing page is *global* — it is not tied
-> to any one city. That is why there is **no region dropdown** while
-> you are in here. If you are hunting for the region selector, you
-> have to leave billing first. See Part 2.
+A couple of things worth knowing if you do go looking:
 
-### 1.4 Create a budget that emails you
+- **Billing preferences** (the tick boxes) and **Payment
+  preferences** (card details) are different pages with similar
+  names.
+- Billing is visible only to the **root user** — the email and
+  password you signed up with, not an extra IAM user you created.
+- The top search bar is more reliable than the menus: type
+  `billing preferences` into it. Use that trick whenever a menu path
+  in this guide does not match your screen.
 
-1. Left menu → **Budgets** → **Create budget**
-2. Choose **Customize (advanced)**
-3. Budget type: **Cost budget** → **Next**
-4. Fill in:
-   - Budget name: `airwatch-monthly`
-   - Period: **Monthly**
-   - Budget renewal type: **Recurring budget**
-   - Budgeting method: **Fixed**
-   - Enter budgeted amount: **`25`**
-5. **Next**, then **Add an alert threshold**. Create **three** alerts,
-   clicking *Add an alert threshold* again between each:
+### 1.4 Your actual safety net on the Free plan
 
-| Alert | Threshold | Trigger | Email |
-|---|---|---|---|
-| 1 | **50**% of budgeted amount | Actual | your email |
-| 2 | **80**% of budgeted amount | Actual | your email |
-| 3 | **100**% of budgeted amount | **Forecasted** | your email |
+You have three layers of protection, and none of them needs setting
+up:
 
-6. **Next** → **Create budget**
+1. **A hard ceiling.** Credits are the ceiling. When they run out the
+   account is suspended, not billed (1.1). The worst realistic outcome
+   is your site going offline — never a bill.
+2. **Automatic emails.** AWS emails you about your remaining credit
+   balance and about the end of the plan period on its own.
+3. **A predictable, fixed spend.** This is the one that really
+   matters, and it is the reason this guide is so insistent about
+   Part 0. One `t4g.small` instance plus one 30 GB disk costs a fixed
+   amount per hour whether nobody visits or a thousand people do. You
+   cannot accidentally run up a variable bill, because nothing here
+   charges per request. **The only way to overspend is to create
+   something expensive that this guide did not ask for** — a NAT
+   Gateway, a Load Balancer, an EKS cluster or a database. That is
+   what Part 0 is protecting you from, and no alert protects you
+   better than simply not clicking those.
 
-Alert 3 is the important one: *Forecasted* warns you based on where
+### 1.5 Your weekly five-minute check
+
+Put a reminder in your phone for **once a week**:
+
+1. Open the **Settings Portal → Billing** (or **Billing and Cost
+   Management → Credits**) and read the remaining balance
+2. Compare it against Part 10.1 — roughly **$4-$6 of credit per
+   week** is normal for this setup
+3. If a week burned noticeably more than that, go to Part 10.4 and
+   find out what is running
+
+That weekly glance replaces everything the budgets would have told
+you. It takes two minutes and it is the one habit worth keeping.
+
+### 1.6 If AWS Budgets *is* available to you
+
+Then use it, as a bonus layer. **Budgets** → **Create budget** →
+**Customize (advanced)** → **Cost budget**:
+
+- Name `airwatch-monthly`, **Monthly**, **Recurring**, **Fixed**,
+  amount **`25`**
+- Add three alert thresholds: **50% Actual**, **80% Actual**, and
+  **100% Forecasted** — all emailing you
+
+The *Forecasted* one is the valuable one: it warns you based on where
 your spending is heading, so you hear about a mistake within hours
-instead of at the end of the month.
+rather than at the end of the month.
 
-### 1.5 Create a second, tiny budget as a tripwire
-
-Repeat 1.4 once more with:
-
-- Budget name: `airwatch-tripwire`
-- Amount: **`5`**
-- One alert: **100% of Actual**
-
-This one fires in the first day or two of normal running. That is
-intentional — it proves your alert emails actually arrive. If you
-never get an email from this budget, your alerts are broken and you
-must fix them before relying on the others.
-
-### 1.6 Check the email
-
-Go to your inbox and confirm any **AWS Notification** subscription
-emails. Unconfirmed alerts never arrive.
+Then confirm the **AWS Notification** subscription email in your
+inbox. Unconfirmed alerts never arrive, which is the most common
+reason people think their alerts work when they do not.
 
 ---
 
-## Part 2 — Pick your region
+## Part 2 — Your region
 
-A region is the city your server physically lives in.
+A region is the city your server physically lives in. Every region
+runs the same AWS, at slightly different prices and distances.
 
-1. **First leave the billing pages.** Click the search bar at the
-   top, type **EC2**, and open it. The region dropdown is hidden on
-   billing and account pages, because billing is global and belongs
-   to no region. This is the single most common reason people cannot
-   find it.
-2. Now look at the **top right of the black bar**, just to the *left*
-   of your account name. There is a city name there — probably
-   *N. Virginia* or *Ohio*. That **is** the dropdown, even though it
-   does not look like a button. Click the city name.
-3. A long list of regions opens. Choose
-   **Asia Pacific (Mumbai) ap-south-1**.
+### 2.1 Find out which region you are in
 
-> If your browser window is narrow the city name collapses to a small
-> globe icon, or hides completely. Maximise the window, or zoom out
-> with `Ctrl` + `-`, and it reappears.
+**On the Free plan, AWS picks your region for you at sign-up, and you
+may not be able to change it.** The familiar region dropdown that
+every tutorial points at — the city name in the top-right black bar —
+is part of the older-style console and may be missing or fixed for
+you. If so, that is the plan working as designed, not something you
+have set up wrongly.
 
-Why Mumbai: it is the closest region to Pakistan, so the dashboard
-loads noticeably faster for you and your teacher. It costs a little
-more than Virginia — around a dollar or two over six weeks — which is
-worth it.
+Where to look, easiest first:
 
-> **From now on, always check this dropdown says Mumbai before you do
-> anything.** Resources are invisible from other regions, and the most
-> common beginner panic is "my server disappeared" when it is simply
-> in a different region.
+1. **Settings Portal → your project → additional info.** The region is
+   listed there, like `Asia Pacific (Sydney) ap-southeast-2`.
+2. **EC2 → Instances → your instance → Networking tab.** The
+   **Availability Zone** is the region plus a letter: `ap-southeast-2b`
+   means Sydney, `ap-south-1a` means Mumbai.
+3. **The URL.** Once you are inside a service, the address bar
+   usually contains the region code, like
+   `ap-southeast-2.console.aws.amazon.com`.
+4. **The dropdown, if you have one.** Note that it is hidden on every
+   billing and account page, because billing is global and belongs to
+   no region. You have to be inside a service like EC2 to see it. On a
+   narrow window it shrinks to a globe icon or disappears entirely —
+   maximise the window or zoom out with `Ctrl` + `-`.
 
-### 2.1 If you already launched a server in the wrong region
+Write your region code down. Two things depend on it:
 
-Easy to fix, and worth fixing, as long as you have not yet copied the
-model and data onto it. Nothing below Part 4 has happened yet, so
-there is nothing to lose.
+- **Key pairs and servers are per-region.** A key made in one region
+  cannot open a server in another, and a server in one region is
+  completely invisible while the console is pointed at a different
+  one. "My server disappeared" is almost always this.
+- **Prices differ by region** — see 2.3.
 
-1. Switch the dropdown to the region the server is actually in
+### 2.2 Whichever region you have is fine. Use it.
+
+There is nothing wrong, unsupported or against the rules about any
+commercial AWS region. Sydney, Mumbai, Virginia — same services, same
+console, same instance types, and your credits apply across regions.
+A project deployed in Sydney is as valid as one deployed anywhere
+else, and nobody marking your work will know or care.
+
+**So do not spend time trying to move.** If your region is already
+chosen and the dropdown will not let you change it, carry straight on
+to Part 3.
+
+### 2.3 What the region actually costs you
+
+Two things vary, and neither is a reason to stop:
+
+| | Mumbai `ap-south-1` | Sydney `ap-southeast-2` |
+|---|---|---|
+| `t4g.small` per hour | ~$0.011 | ~$0.021 |
+| Per month | ~$8 | ~$15 |
+| Round trip from Pakistan | ~30-50 ms | ~250+ ms |
+
+So Sydney costs roughly **$10-12 more over six weeks** than Mumbai,
+and every click on the dashboard takes about a fifth of a second
+longer to come back. Out of $100 of credits, and for a project being
+marked, neither is close to a problem: the full six-week cost in
+Sydney is about **$33** (Part 10.1), leaving you around **$67** spare.
+
+> Prices change and vary by operating system. The numbers above are
+> approximate, from third-party price trackers rather than AWS's own
+> page. Check the AWS Pricing Calculator if you want exact figures —
+> but for deciding whether to carry on, the answer is yes either way.
+
+### 2.4 Only if you can change region, and want to
+
+If you do have a working region dropdown, **nothing has been
+installed yet**, and you would rather be in Mumbai for the speed, it
+is a 15-minute redo:
+
+1. Point the dropdown at the region your current server is in
 2. **Instances** → tick it → **Instance state** → **Terminate**
-3. **Elastic Block Store → Volumes** → delete any volume left behind
-   in the `available` state (a terminated instance normally takes its
-   volume with it, but check — an orphan volume keeps charging)
-4. Switch the dropdown to **Mumbai** and redo Part 3 and Part 4 there
+3. **Elastic Block Store → Volumes** → delete any volume left in the
+   `available` state. A terminated instance usually takes its volume
+   with it, but check — an orphan volume keeps charging
+4. Point the dropdown at **Asia Pacific (Mumbai) ap-south-1** and redo
+   Part 3 and Part 4 there
 
-The key pair is also per-region, so you must create a **new**
-`airwatch-key` in Mumbai. The old `.pem` file will not work on the
-new server. Delete the old one so you do not confuse the two.
+You must create a **new** `airwatch-key` in the new region; the old
+`.pem` will not work. Delete the old file so you cannot confuse them.
 
-How to tell which region a running server is in, from its public IP
-address: the first number is a strong hint, but the certain way is
-the **Networking** tab of the instance — it shows the Availability
-Zone, like `ap-south-1a` (Mumbai) or `ap-southeast-2b` (Sydney).
-
-**Is it worth redoing?** For Mumbai versus a far-away region, yes:
-the dashboard round trip from Pakistan to Mumbai is roughly 30 ms
-against 250 ms or more to Sydney or Virginia, the whole page feels
-slow, and the far regions also cost a bit more per hour. Redoing it
-costs you fifteen minutes and a few cents.
+**Do not do this once Part 7 is done.** Past that point you would be
+re-uploading the model and dataset to save a few dollars, which is not
+worth your time.
 
 ---
 
@@ -311,7 +388,8 @@ Wait until **Instance state** is *Running* and both status checks say
 ### 4.8 Write down the address
 
 Click your instance. Copy the **Public IPv4 address** (looks like
-`13.233.x.x`). You will use it many times. Call it `YOUR_IP` below.
+`13.233.x.x` or `54.253.x.x`). You will use it many times. Call it
+`YOUR_IP` below.
 
 > This address changes if you ever **stop** and **start** the
 > instance. There is a way to pin it (an Elastic IP), but it costs the
@@ -660,27 +738,41 @@ teacher.
 
 ### 10.1 What you are spending
 
-| Item | Per month | 6 weeks |
-|---|---|---|
-| t4g.small instance | ~$12.30 | ~$18.50 |
-| 30 GB gp3 storage | ~$2.40 | ~$3.60 |
-| Public IPv4 address | ~$3.60 | ~$5.40 |
-| Data transfer out | $0 (100 GB/month free) | $0 |
-| **Total** | **~$18.30** | **~$27.50** |
+Use the column for your region from Part 2.1.
 
-Against $100 of credits, that leaves roughly **$72 spare**. You can
-comfortably run this for five months if you need to.
+| Item | Mumbai, 6 weeks | Sydney, 6 weeks |
+|---|---|---|
+| t4g.small instance | ~$12 | ~$23 |
+| 30 GB gp3 storage | ~$3.60 | ~$4.30 |
+| Public IPv4 address | ~$5.40 | ~$5.40 |
+| Data transfer out | $0 (100 GB/month free) | $0 |
+| **Total** | **~$21** | **~$33** |
+
+Against $100 of credits that leaves **$67-$79 spare** — so even the
+more expensive region has roughly three times the headroom you need.
+Per day that is about **$0.50** in Mumbai and **$0.80** in Sydney.
+
+Note the shape of this bill: **it is the same every day no matter how
+many people use the site.** Nothing in this stack charges per request
+or per visitor. A day that costs noticeably more than the figures
+above does not mean your site got popular — it means something extra
+is running.
 
 ### 10.2 Check your spending every few days
 
-1. **Billing and Cost Management** → **Cost Explorer**
-2. Look at *Daily* costs
+On the Free plan, read the **remaining credit balance** in the
+**Settings Portal → Billing**. Older-style accounts have **Billing
+and Cost Management → Cost Explorer** with a *Daily* view, which is
+more detailed if you have it.
 
-A normal day is **$0.55–$0.65**. If you ever see a day above **$2**,
-something is running that should not be. Go to Part 10.4 immediately.
+Either way, the number to carry in your head is **$4-$6 of credit per
+week**. If a week burned much more than that, something is running
+that should not be — go to Part 10.4.
 
-Also check **Billing → Credits** weekly to watch the remaining
-balance.
+> If **Cost Explorer** is not available on your plan, the credit
+> balance is enough. You are watching a single fixed-price server, so
+> the balance dropping faster than expected is the only signal you
+> need.
 
 ### 10.3 Saving money when nobody is looking
 
@@ -688,13 +780,26 @@ If you do not need the site visible at night, stop the instance:
 
 - EC2 → Instances → select → **Instance state** → **Stop instance**
 
-Stopped instances cost nothing for compute (you still pay the $2.40/mo
-storage). **But the public address changes when you start it again**,
-so you would have to send a new link. For a project being marked, the
-simpler and safer choice is to leave it running — $18/month is well
-inside your budget.
+Stopped instances cost nothing for compute (you still pay the few
+dollars a month for storage). **But the public address changes when
+you start it again**, so you would have to send a new link, and a
+marker who opens an old link sees nothing. For a project being marked
+that risk is worse than the saving: leave it running. Part 10.1 shows
+the full six weeks costs a third of your credits at most.
 
-### 10.4 If a cost alert arrives
+### 10.4 If your credits are draining too fast
+
+The trigger is either a cost alert, if your plan gives you them, or
+your weekly check in 1.5 showing more than about $6 of credit gone in
+a week.
+
+Work out what is running. **EC2 → Instances**, with the region
+dropdown set to your region, should show **exactly one** instance. If
+you have ever switched regions while experimenting, check the other
+regions too — a forgotten instance in another region keeps charging
+and is invisible from this one.
+
+If you have **Cost Explorer**, it names the culprit directly:
 
 1. **Billing → Cost Explorer**, group by **Service**
 2. Find the service that is not `EC2 - Other` or `Elastic Compute
