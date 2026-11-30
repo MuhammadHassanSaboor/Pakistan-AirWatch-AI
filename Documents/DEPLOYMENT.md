@@ -980,7 +980,8 @@ On the server:
 ```bash
 cd ~/Pakistan-AirWatch-AI
 echo "GRAFANA_PASSWORD=choose-something-long" >> .env
-docker compose -f docker-compose.prod.yml --profile monitoring up -d
+docker compose -f docker-compose.prod.yml \
+               -f docker-compose.monitoring.yml up -d
 ```
 
 On your laptop:
@@ -997,7 +998,8 @@ Running these two extra containers uses more of the 2 GB of memory.
 Turn them off when you are done:
 
 ```bash
-docker compose -f docker-compose.prod.yml --profile monitoring down
+docker compose -f docker-compose.prod.yml \
+               -f docker-compose.monitoring.yml down
 ```
 
 ---
