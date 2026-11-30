@@ -488,9 +488,29 @@ IPv6, so the rule is saved as something like `2400:adc5::/32` — while
 from the only address you actually use.
 
 **If the source in your SSH row contains colons, that is your bug.**
-Replace it with the IPv4 address from `checkip.amazonaws.com` plus
-`/32`, typed in by hand as Custom. That page always reports IPv4,
-which is why this guide sends you there rather than to the button.
+
+Fixing it needs one more trick, because AWS will not let you edit an
+IPv6 rule into an IPv4 one. Typing the right address over the wrong
+one gets you:
+
+> *You may not specify an IPv4 CIDR for an existing IPv6 CIDR rule.*
+
+So delete and recreate rather than edit:
+
+1. **Edit inbound rules** → click **Delete** on the SSH row. Leave the
+   HTTP row alone.
+2. Click **Add rule**
+3. **Type** → **SSH** (protocol TCP and port 22 fill themselves in)
+4. **Source type** → **Custom**
+5. In the source box type your IPv4 address from
+   `checkip.amazonaws.com` with `/32` on the end, then press **Enter**
+6. Check it became a **blue chip**. Loose text in the box is not a
+   value, and saving gives *"CIDR block, a security group ID or a
+   prefix list has to be specified"*
+7. **Save rules**
+
+You should end up with exactly two rules: SSH on 22 from your
+address, HTTP on 80 from `0.0.0.0/0`.
 
 **c. Are you looking at the right region, and the right address?**
 
