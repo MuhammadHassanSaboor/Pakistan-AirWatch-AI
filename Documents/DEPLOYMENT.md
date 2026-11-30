@@ -63,13 +63,45 @@ paying real money — stop and sort the credits out first.
 
 ### 1.3 Turn on billing alerts
 
-1. Still in **Billing and Cost Management** → left menu →
-   **Billing preferences**
-2. Click **Edit** in the *Alert preferences* box
-3. Tick **Receive AWS Free Tier alerts**
-4. Tick **Receive CloudWatch billing alerts**
-5. Put `hassansaboor6464@gmail.com` in the email box
-6. **Save preferences**
+The reliable way to reach this page is to paste the address straight
+into the browser, because AWS keeps moving and renaming the billing
+menus:
+
+> **https://console.aws.amazon.com/billing/home#/preferences**
+
+Then:
+
+1. Find the **Alert preferences** box and click **Edit**
+2. Tick **Receive AWS Free Tier alerts**
+3. Tick **Receive CloudWatch billing alerts**
+4. Put your email in the box
+5. **Save preferences**
+
+**If you cannot find it, or the page says you have no permission:**
+
+- Two separate things have similar names. The left menu has
+  **Billing preferences** (this page, with the tick boxes) and also
+  **Payment preferences** (card details). You want the first one.
+- On some newer accounts the tick boxes live under
+  **Preferences and settings → Billing preferences** instead of a
+  top-level menu entry. Same page, one level deeper.
+- The top search bar always works: click it, type `billing
+  preferences`, and open the result. Use this whenever a menu
+  path in this guide does not match what you see.
+- Billing is only visible to the **root user** — the email and
+  password you signed up with. If you made an extra IAM user, log out
+  and log back in as the root user.
+
+**Does it matter if you skip this?** Only a little. These two tick
+boxes are the old, coarse warnings. The budgets in 1.4 and 1.5 are
+what actually protect you, and they work whether or not you managed
+to tick these. So if this page is fighting you, move on to 1.4 and
+come back later.
+
+> **Note for Part 2:** every billing page is *global* — it is not tied
+> to any one city. That is why there is **no region dropdown** while
+> you are in here. If you are hunting for the region selector, you
+> have to leave billing first. See Part 2.
 
 ### 1.4 Create a budget that emails you
 
@@ -121,9 +153,21 @@ emails. Unconfirmed alerts never arrive.
 
 A region is the city your server physically lives in.
 
-1. Top right of the console, next to your account name, there is a
-   region dropdown (it probably says *N. Virginia*)
-2. Choose **Asia Pacific (Mumbai) ap-south-1**
+1. **First leave the billing pages.** Click the search bar at the
+   top, type **EC2**, and open it. The region dropdown is hidden on
+   billing and account pages, because billing is global and belongs
+   to no region. This is the single most common reason people cannot
+   find it.
+2. Now look at the **top right of the black bar**, just to the *left*
+   of your account name. There is a city name there — probably
+   *N. Virginia* or *Ohio*. That **is** the dropdown, even though it
+   does not look like a button. Click the city name.
+3. A long list of regions opens. Choose
+   **Asia Pacific (Mumbai) ap-south-1**.
+
+> If your browser window is narrow the city name collapses to a small
+> globe icon, or hides completely. Maximise the window, or zoom out
+> with `Ctrl` + `-`, and it reappears.
 
 Why Mumbai: it is the closest region to Pakistan, so the dashboard
 loads noticeably faster for you and your teacher. It costs a little
@@ -134,6 +178,34 @@ worth it.
 > anything.** Resources are invisible from other regions, and the most
 > common beginner panic is "my server disappeared" when it is simply
 > in a different region.
+
+### 2.1 If you already launched a server in the wrong region
+
+Easy to fix, and worth fixing, as long as you have not yet copied the
+model and data onto it. Nothing below Part 4 has happened yet, so
+there is nothing to lose.
+
+1. Switch the dropdown to the region the server is actually in
+2. **Instances** → tick it → **Instance state** → **Terminate**
+3. **Elastic Block Store → Volumes** → delete any volume left behind
+   in the `available` state (a terminated instance normally takes its
+   volume with it, but check — an orphan volume keeps charging)
+4. Switch the dropdown to **Mumbai** and redo Part 3 and Part 4 there
+
+The key pair is also per-region, so you must create a **new**
+`airwatch-key` in Mumbai. The old `.pem` file will not work on the
+new server. Delete the old one so you do not confuse the two.
+
+How to tell which region a running server is in, from its public IP
+address: the first number is a strong hint, but the certain way is
+the **Networking** tab of the instance — it shows the Availability
+Zone, like `ap-south-1a` (Mumbai) or `ap-southeast-2b` (Sydney).
+
+**Is it worth redoing?** For Mumbai versus a far-away region, yes:
+the dashboard round trip from Pakistan to Mumbai is roughly 30 ms
+against 250 ms or more to Sydney or Virginia, the whole page feels
+slow, and the far regions also cost a bit more per hour. Redoing it
+costs you fifteen minutes and a few cents.
 
 ---
 
@@ -262,10 +334,148 @@ Type `yes` when it asks about authenticity. Your prompt should change
 to something like `ubuntu@ip-172-31-x-x:~$`. **You are now typing on
 the server, not your laptop.**
 
-> **Stuck here?** If it hangs with no response, your SSH rule has the
-> wrong IP — your internet address changed. Fix: EC2 → Security Groups
-> → `airwatch-sg` → Inbound rules → Edit → set SSH source to **My IP**
-> again → Save.
+### 5.1 When it fails
+
+Read the exact error. The three failures look alike on screen but
+have nothing to do with each other.
+
+| What you see | What it means | Go to |
+|---|---|---|
+| `Connection timed out` | your packets never arrived; something is dropping them silently | 5.2 |
+| `Connection refused` | you reached the machine, but nothing is listening on port 22 | 5.3 |
+| `UNPROTECTED PRIVATE KEY FILE` | the key file's permissions are too open | 5.4 |
+| `Permission denied (publickey)` | wrong key, or wrong username | 5.5 |
+
+### 5.2 `Connection timed out`
+
+A timeout is almost always the firewall. Work through these **in
+order** and stop when it connects.
+
+**a. Is the security group actually allowing you in?**
+
+This is the cause nine times out of ten.
+
+1. EC2 → **Instances** → click your instance
+2. **Security** tab → click the security group (`airwatch-sg`)
+3. Look at **Inbound rules**. You need a row that is literally:
+   type **SSH**, port **22**, source **`<something>/32`** or
+   `0.0.0.0/0`
+4. If there is no SSH row at all, that is your answer — it was never
+   added, or it was added as an *outbound* rule by mistake
+
+**b. Has your home IP address changed?**
+
+"My IP" writes down your address at the moment you clicked it. Home
+internet in Pakistan usually hands out a new address every time the
+router reconnects, so a rule written yesterday is often already
+wrong — and a wrong IP times out in exactly the same way as no rule
+at all.
+
+1. Check what your address is **now**: open
+   **https://checkip.amazonaws.com** in your browser
+2. Compare it with the number in the SSH rule. Different? That is it.
+3. **Edit inbound rules** → on the SSH row set Source type back to
+   **My IP** (it refills with the new address) → **Save rules**
+4. The change takes effect in a second or two. Try `ssh` again.
+
+> Each time you come back to the server after a few days, expect to
+> redo this one step. It is normal, not a mistake.
+
+**c. Are you looking at the right region, and the right address?**
+
+- The region dropdown (top right) must show the region the server is
+  in. If it shows a different city you are looking at a different,
+  empty account view.
+- Use the **Public IPv4 address**, not the Private one. A private
+  address starts with `172.31.`, `10.` or `192.168.` and will never
+  work from your laptop.
+- The public address **changes** every time you stop and start the
+  instance. If you stopped it, go read the new one.
+
+**d. Is the instance really running?**
+
+**Instance state** must say *Running* and **Status checks** must say
+*2/2 checks passed*. Right after a launch, `3/3` or `2/2` takes about
+two minutes. SSH refuses to work before the first boot finishes.
+
+**e. Is your own network blocking outbound port 22?**
+
+University and office networks, and a few mobile carriers, block
+port 22 going out. Everything above can be perfect and it will still
+time out. Test it from **PowerShell** (not Git Bash):
+
+```powershell
+Test-NetConnection -ComputerName YOUR_IP -Port 22
+```
+
+`TcpTestSucceeded : False` while the security group is definitely
+correct means your network is the blocker. Two ways round it:
+
+- **Switch networks** — a mobile hotspot is the quickest test, and
+  usually just works.
+- **Use the browser instead** — see 5.6. This needs no port 22 from
+  your laptop at all.
+
+### 5.3 `Connection refused`
+
+You reached the machine and it actively said no. Usually this means
+the server is still booting — wait two minutes and retry. If it keeps
+happening, the instance has a problem: EC2 → **Instances** → select
+it → **Actions** → **Monitor and troubleshoot** → **Get system log**,
+and read the last twenty lines.
+
+### 5.4 `UNPROTECTED PRIVATE KEY FILE`
+
+SSH refuses a key that other accounts on your computer could read.
+On Windows, `chmod 400` in Git Bash often does nothing, because
+Windows file permissions are not Unix ones. Fix it properly in
+**PowerShell**:
+
+```powershell
+cd $env:USERPROFILE\.ssh
+icacls airwatch-key.pem /inheritance:r
+icacls airwatch-key.pem /grant:r "$($env:USERNAME):(R)"
+```
+
+The first line removes every inherited permission; the second gives
+read access to you alone. Then try `ssh` again.
+
+### 5.5 `Permission denied (publickey)`
+
+- The **username** must be `ubuntu`. Not `root`, not `admin`, not
+  `ec2-user` — those are for other operating systems.
+- The key must be the one you selected in step 4.4. Key pairs are
+  **per region**, so a key made in one region cannot open a server in
+  another.
+- If you downloaded the key more than once, you may have
+  `airwatch-key (1).pem`. Only the original works.
+
+### 5.6 The fallback that always works: log in from the browser
+
+If port 22 is blocked on your side, AWS can connect for you. Your
+browser talks to AWS on port 443, which nothing blocks, and AWS opens
+the SSH session from its end.
+
+1. Add one inbound rule to `airwatch-sg`: type **SSH**, source
+   **Anywhere** `0.0.0.0/0`
+2. EC2 → **Instances** → tick your instance → **Connect**
+3. Tab: **EC2 Instance Connect** → User name `ubuntu` → **Connect**
+4. A black terminal opens in the browser tab. Every command in
+   Part 6 onward works here, typed or pasted.
+
+Two honest caveats:
+
+- Opening SSH to `0.0.0.0/0` means the whole internet can *attempt*
+  to log in. They cannot get in without your private key, and Ubuntu
+  disables password logins by default, so this is survivable for six
+  weeks — but it is weaker than *My IP*, and you will see failed
+  login attempts in the logs. Narrow it back to **My IP** once you
+  are on a network that allows port 22.
+- The browser terminal cannot receive files. Part 7 copies the model
+  and dataset with `scp`, which **does** need port 22 from your
+  laptop. If you are stuck in the browser, use the mobile-hotspot
+  trick for that one step, or push those two files to a cloud link
+  and `curl` them down on the server.
 
 ---
 
